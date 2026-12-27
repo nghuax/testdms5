@@ -7,8 +7,8 @@
 <meta name="description" content="Watch the full S1 performance or compare the audience effects across six scenes. Contains rapid flashes.">
 <title>DMS5 · S1 Preview</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=7c157a4c22">
-<script src="preview.js?v=7c157a4c22" defer></script>
+<link rel="stylesheet" href="style.css?v=scenes1">
+<script src="preview.js?v=scenes1" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -17,6 +17,7 @@
   <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
   <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
   <symbol id="loop" viewBox="0 0 24 24"><path d="M4 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H4m3-3-3 3 3 3"/></symbol>
+  <symbol id="restart" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 1.6 7.4" stroke-linejoin="round" stroke-linecap="round"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
   <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/></symbol>
   <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
@@ -68,6 +69,13 @@
     <aside class="effects-only">
       <div class="head"><h2 class="caption">Cues</h2><span id="count">01 / 06</span></div>
       <nav class="cues" aria-label="Choose a cue"></nav>
+    </aside>
+    <aside class="full-only">
+      <div class="head">
+        <h2 class="caption">Scenes</h2>
+        <button type="button" id="opening" title="Play from the beginning (0:00)"><svg aria-hidden="true"><use href="#restart"/></svg>Opening</button>
+      </div>
+      <nav class="scenes" aria-label="Jump to a scene"></nav>
     </aside>
   </div>
   <footer>

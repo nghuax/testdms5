@@ -32,6 +32,36 @@ const cues = sections.map((section, i) => {
   $(".cues").appendChild(b);
   return b;
 });
+// Full performance chapter markers at 60 fps, including the 8.5-second opening.
+const sceneStarts = [510, 4290, 8010, 13373, 16470, 19890].map(frame => frame / 60);
+const opening = $("#opening");
+opening.onclick = () => jump(0);
+const scenes = sceneStarts.map((seconds, i) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  const label = document.createElement("span");
+  label.textContent = "Scene " + (i + 1);
+  const code = document.createElement("small");
+  code.textContent = "1 " + letters[i].toUpperCase();
+  const time = document.createElement("time");
+  time.textContent = clock(seconds);
+  time.dateTime = "PT" + Number(seconds.toFixed(3)) + "S";
+  button.title = "Play " + label.textContent + " (" + code.textContent + ") at " + time.textContent;
+  label.appendChild(code);
+  button.append(cues[i].querySelector("img").cloneNode(), label, time);
+  button.addEventListener("click", () => jump(seconds));
+  $(".scenes").appendChild(button);
+  return button;
+});
+let activeScene;
+function markScene(t) {
+  // Allow for the browser rounding the frame timestamp to microseconds.
+  const next = sceneStarts.findLastIndex(start => start <= t + 0.000001);
+  if (activeScene === next) return;
+  activeScene = next;
+  opening.setAttribute("aria-current", String(next === -1));
+  scenes.forEach((button, i) => button.setAttribute("aria-current", String(i === next)));
+}
 let part = -1, currentSection = "", repeating = false, loopStart = 0, timer, frame;
 const indexAt = t => Math.min(29, Math.floor(t / 6));
 function render() {
@@ -40,7 +70,7 @@ function render() {
   seek.style.setProperty("--position", 100 * t / seek.max + "%");
   $("#clock").textContent = clock(t);
   seek.setAttribute("aria-valuetext", clock(t));
-  if (view !== "effects") return;
+  if (view === "full") return markScene(t);
   const idx = indexAt(t);
   let n = changes.length - 1;
   while (n > 0 && changes[n][0] > t*30) n--;
@@ -84,7 +114,7 @@ function play() {
   });
 }
 function jump(seconds) {
-  loopStart = indexAt(seconds) * 6;
+  if (view === "effects") loopStart = indexAt(seconds) * 6;
   film.currentTime = seconds;
   render();
   play();
