@@ -20,7 +20,7 @@ const cues = sections.map((section, i) => {
   const b = document.createElement("button");
   const preview = document.createElement("img");
   preview.alt = "";
-  preview.src = letters[i] + ".jpg?v=65f0ff470f";
+  preview.src = letters[i] + ".jpg?v=53f09f0aba";
   const time = document.createElement("time");
   time.textContent = clock(i * 30);
   time.dateTime = "PT" + i * 30 + "S";
