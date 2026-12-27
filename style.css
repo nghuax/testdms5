@@ -49,6 +49,28 @@ input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;backgr
 .player:fullscreen{display:flex;justify-content:center;flex-direction:column;background:#000;border:0;border-radius:0}
 .player:fullscreen .picture{flex:1;min-height:0;aspect-ratio:auto}
 .caption{font-size:12px;font-weight:650;letter-spacing:1.7px;text-transform:uppercase;color:#bab9c6}
+.subscene-panel{margin-top:15px}
+.subscene-panel .head{margin-bottom:8px}
+#all-subscenes{gap:5px;font-size:13px;color:var(--accent);min-height:34px;margin:-5px 0;padding:0 3px}
+#all-subscenes:hover{color:white}
+#all-subscenes svg{width:15px;height:15px}
+#all-subscenes[aria-expanded=true] svg{transform:rotate(180deg)}
+#subscenes{display:grid;gap:8px}
+#subscenes [role=group]{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+#subscenes:not(.expanded) [role=group]:not(.current){display:none}
+#subscenes button{flex-direction:column;gap:3px;min-height:51px;background:var(--surface);border:1px solid var(--line);border-radius:9px;font:600 15px var(--number);white-space:pre}
+#subscenes time{font:12px var(--number);color:var(--dim)}
+#subscenes button:hover{background:#292931;border-color:#676675}
+#subscenes button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:#191224}
+#subscenes button[aria-current=true] time{color:#43345f}
+@media(min-width:961px){
+ [data-view=full] .deck{row-gap:0}
+ [data-view=full] .screen{display:contents}
+ [data-view=full] .player{grid-area:1/1;align-self:start}
+ aside.full-only{grid-area:1/2}
+ .subscene-panel{grid-column:1/-1}
+ #subscenes button{flex-direction:row;gap:clamp(8px,1vw,18px);min-height:44px}
+}
 .pads{gap:9px;padding-top:20px}
 .pads .caption{margin-right:10px}
 .pads button{background:#1b1b21;color:#dbdae6;border:1px solid #34343e;border-radius:9px;min-width:54px;padding:0 16px;height:43px;font:600 17px var(--number)}
@@ -109,6 +131,11 @@ footer{border-top:1px solid var(--line);margin-top:clamp(20px,3.6vh,40px);paddin
  .tabs{grid-area:2 / 1 / 3 / -1}
 }
 @media(max-width:680px){
+ .subscene-panel{margin-top:12px}
+ #subscenes,#subscenes [role=group]{gap:6px}
+ #subscenes [role=group]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #subscenes button{min-height:46px;font-size:14px}
+ #subscenes.expanded [role=group]+[role=group]{border-top:1px solid var(--line);padding-top:6px}
  .scenes{gap:7px}
  .scenes button{padding:5px 5px 8px;gap:7px 2px}
  .scenes span{font-size:13px}

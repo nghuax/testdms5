@@ -32,8 +32,17 @@ const cues = sections.map((section, i) => {
   $(".cues").appendChild(b);
   return b;
 });
-// Full performance chapter markers at 60 fps, including the 8.5-second opening.
-const sceneStarts = [510, 4290, 8010, 13373, 16470, 19890].map(frame => frame / 60);
+// First frame of each keyboard cue in the 60 fps performance, in ASDFGHJK order.
+// 1 Q A includes the opening and entrance. The Scene 1 button starts at 1 Q S.
+const cueFrames = [
+  [0, 510, 2550],
+  [4290, 5310, 5730, 6210, 6815, 7434],
+  [8010, 8790, 8970, 10290, 11070],
+  [13373, 14070, 14370, 14910, 15630, 16110, 16363],
+  [16470, 16770, 17070, 17250, 17610, 18390, 19170, 19554],
+  [19890]
+];
+const sceneStarts = cueFrames.map((frames, i) => frames[i === 0 ? 1 : 0] / 60);
 const opening = $("#opening");
 opening.onclick = () => jump(0);
 const scenes = sceneStarts.map((seconds, i) => {
@@ -53,14 +62,46 @@ const scenes = sceneStarts.map((seconds, i) => {
   $(".scenes").appendChild(button);
   return button;
 });
-let activeScene;
+const showAll = $("#all-subscenes");
+const subscenes = cueFrames.flatMap((frames, scene) => {
+  const group = document.createElement("div");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Scene " + (scene + 1));
+  $("#subscenes").appendChild(group);
+  return frames.map((start, i) => {
+    const seconds = start / 60;
+    const code = "1 " + letters[scene].toUpperCase() + " " + "ASDFGHJK"[i];
+    const button = document.createElement("button");
+    button.type = "button";
+    const time = document.createElement("time");
+    time.textContent = clock(seconds);
+    time.dateTime = "PT" + Number(seconds.toFixed(3)) + "S";
+    button.append(code, time);
+    button.title = "Play " + code + " at " + time.textContent;
+    button.setAttribute("aria-label", code);
+    button.addEventListener("click", () => jump(seconds));
+    group.appendChild(button);
+    return {seconds, scene, group, button};
+  });
+});
+showAll.onclick = () => {
+  const expanded = $("#subscenes").classList.toggle("expanded");
+  showAll.setAttribute("aria-expanded", String(expanded));
+  showAll.querySelector("span").textContent = expanded ? "Current scene" : "Show all " + subscenes.length;
+  (expanded ? $(".subscene-panel") : player).scrollIntoView({block: "nearest"});
+};
+let currentSubscene;
 function markScene(t) {
   // Allow for the browser rounding the frame timestamp to microseconds.
-  const next = sceneStarts.findLastIndex(start => start <= t + 0.000001);
-  if (activeScene === next) return;
-  activeScene = next;
-  opening.setAttribute("aria-current", String(next === -1));
-  scenes.forEach((button, i) => button.setAttribute("aria-current", String(i === next)));
+  const next = subscenes.findLast(item => item.seconds <= t + 0.000001);
+  if (next === currentSubscene) return;
+  currentSubscene?.button.removeAttribute("aria-current");
+  currentSubscene?.group.classList.remove("current");
+  currentSubscene = next;
+  next.group.classList.add("current");
+  next.button.setAttribute("aria-current", "true");
+  opening.setAttribute("aria-current", String(next.seconds === 0));
+  scenes.forEach((button, i) => button.setAttribute("aria-current", String(next.seconds !== 0 && i === next.scene)));
 }
 let part = -1, currentSection = "", repeating = false, loopStart = 0, timer, frame;
 const indexAt = t => Math.min(29, Math.floor(t / 6));
@@ -115,6 +156,7 @@ function play() {
 }
 function jump(seconds) {
   if (view === "effects") loopStart = indexAt(seconds) * 6;
+  else player.scrollIntoView({block: "nearest"});
   film.currentTime = seconds;
   render();
   play();

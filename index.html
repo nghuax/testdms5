@@ -7,8 +7,8 @@
 <meta name="description" content="Watch the full S1 performance or compare the audience effects across six scenes. Contains rapid flashes.">
 <title>DMS5 · S1 Preview</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=scenes1">
-<script src="preview.js?v=scenes1" defer></script>
+<link rel="stylesheet" href="style.css?v=subscenes1">
+<script src="preview.js?v=subscenes1" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -54,6 +54,16 @@
           <button class="effects-only" id="loopKey" aria-label="Loop six seconds" aria-pressed="false" title="Loop the current six seconds (L)"><svg><use href="#loop"/></svg></button>
           <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
         </div>
+      </section>
+      <section class="subscene-panel full-only" aria-labelledby="subscene-title">
+        <div class="head">
+          <h2 id="subscene-title" class="caption">Subscenes</h2>
+          <button type="button" id="all-subscenes" aria-controls="subscenes" aria-expanded="false">
+            <span>Show all 30</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+          </button>
+        </div>
+        <nav id="subscenes" aria-label="Jump to a subscene"></nav>
       </section>
       <nav class="pads effects-only" aria-label="Choose a six-second section">
         <span class="caption">Keys</span>
