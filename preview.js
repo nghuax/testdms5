@@ -1,6 +1,8 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
-const film = $("#film"), player = $("#player"), seek = $("#timeline");
+const videos = { full: $("#performance"), effects: $("#film") };
+const player = $("#player"), seek = $("#timeline"), download = $(".download");
+const mute = $("#mute"), volume = $("#volume");
 const toggle = $("#toggle"), start = $("#start"), full = $("#full"), loop = $("#loopKey");
 const keys = [...document.querySelectorAll(".pads button")];
 const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -8,8 +10,7 @@ const query = new URLSearchParams(location.search);
 const cue = query.get("cue")?.toLowerCase();
 const hasCue = /^[qwerty](0|6|7|8|678)$/.test(cue);
 const down = new Set();
-const positions = { full: 0, effects: 0 };
-let view;
+let view, film;
 const clock = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 const letters = "qwerty", buttons = "06789";
 const cueKeys = ["0","6","7","8","678"];
@@ -36,7 +37,7 @@ const indexAt = t => Math.min(29, Math.floor(t / 6));
 function render() {
   const t = film.currentTime;
   seek.value = t;
-  seek.style.setProperty("--position", t / 1.8 + "%");
+  seek.style.setProperty("--position", 100 * t / seek.max + "%");
   $("#clock").textContent = clock(t);
   seek.setAttribute("aria-valuetext", clock(t));
   if (view !== "effects") return;
@@ -75,7 +76,9 @@ function state() {
 }
 function play() {
   $("#message").textContent = "";
-  film.play().catch(err => {
+  const current = film;
+  current.play().catch(err => {
+    if (current !== film) return;
     if (err.name !== "AbortError") $("#message").textContent = "Playback unavailable. Try downloading the MP4.";
     state();
   });
@@ -90,7 +93,30 @@ function press(i) { jump(Math.floor(indexAt(film.currentTime) / 5) * 30 + 6 * i)
 keys.forEach((b, i) => b.addEventListener("click", () => press(i)));
 function change() { if (film.paused) play(); else film.pause(); }
 start.onclick = play;
-toggle.onclick = film.onclick = change;
+toggle.onclick = change;
+function soundState() {
+  const video = videos.full;
+  const silent = video.muted || video.volume === 0;
+  const label = silent ? "Unmute" : "Mute";
+  mute.title = label;
+  mute.setAttribute("aria-label", label);
+  mute.querySelector("use").setAttribute("href", silent ? "#silent" : "#speaker");
+  volume.value = silent ? 0 : video.volume;
+  volume.style.setProperty("--position", 100 * volume.value + "%");
+}
+mute.onclick = () => {
+  const video = videos.full;
+  if (video.volume === 0) {
+    video.volume = 1;
+    video.muted = false;
+  } else video.muted = !video.muted;
+};
+volume.oninput = () => {
+  videos.full.volume = +volume.value;
+  videos.full.muted = false;
+};
+videos.full.onvolumechange = soundState;
+soundState();
 seek.oninput = () => {
   if (view === "effects") loopStart = indexAt(+seek.value) * 6;
   film.currentTime = +seek.value;
@@ -109,7 +135,7 @@ async function fullscreen() {
     else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
   } catch { $("#message").textContent = "This browser could not switch to fullscreen."; }
 }
-if (!player.requestFullscreen && !film.webkitEnterFullscreen) full.hidden = true;
+if (!player.requestFullscreen && !videos.full.webkitEnterFullscreen) full.hidden = true;
 full.onclick = fullscreen;
 document.onfullscreenchange = () => {
   full.querySelector("use").setAttribute("href", document.fullscreenElement ? "#shrink" : "#expand");
@@ -119,26 +145,37 @@ function ready() {
   clearTimeout(timer);
   $(".busy").hidden = true;
 }
-film.onwaiting = () => {
-  clearTimeout(timer);
-  timer = setTimeout(() => { if (!film.paused) $(".busy").hidden = false; }, 450);
-};
-film.onplaying = ready;
-film.onplay = film.onpause = state;
-film.onseeked = render;
-film.ontimeupdate = update;
-film.onended = () => { if (view === "effects" && repeating) jump(loopStart); };
-film.onerror = () => {
+function mediaError() {
   ready();
   $("#message").textContent = "The video could not load. Try downloading the MP4.";
-};
-// Both views use the same movie. Keep separate bookmarks and never carry a
-// six-second loop into the full reel.
+}
+function setDuration() {
+  const seconds = Number.isFinite(film.duration) ? film.duration : (view === "full" ? 383.5 : 180);
+  seek.max = seconds;
+  $(".duration").textContent = clock(seconds);
+  render();
+}
+// The inactive movie retains its own position. Ignore late events from it.
+for (const video of Object.values(videos)) {
+  video.controls = false;
+  const active = fn => () => { if (video === film) fn(); };
+  video.onclick = active(change);
+  video.onwaiting = active(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!video.paused && video === film) $(".busy").hidden = false; }, 450);
+  });
+  video.onplaying = active(ready);
+  video.onplay = video.onpause = active(state);
+  video.onseeked = active(render);
+  video.ontimeupdate = active(update);
+  video.ondurationchange = video.onloadedmetadata = active(setDuration);
+  video.onerror = active(mediaError);
+}
+videos.effects.onended = () => { if (view === "effects" && repeating) jump(loopStart); };
 function selectView(next) {
   if (next === view) return;
   if (view) {
     film.pause();
-    if (film.readyState) positions[view] = film.currentTime;
     const url = new URL(location.href);
     url.searchParams.set("tab", next);
     url.searchParams.delete("cue");
@@ -150,6 +187,14 @@ function selectView(next) {
   }
   down.clear();
   view = next;
+  film = videos[view];
+  for (const video of Object.values(videos)) video.hidden = video !== film;
+  film.preload = "metadata";
+  download.href = film.src;
+  download.download = view === "full" ? "DMS5-S1-Performance.mp4" : "DMS5-S1.mp4";
+  download.title = view === "full" ? "Download the full performance" : "Download the three-minute MP4";
+  $("#message").textContent = "";
+  if (film.error) mediaError();
   $("main").dataset.view = view;
   const active = "tab-" + view;
   $("#viewer").setAttribute("aria-labelledby", active);
@@ -159,7 +204,7 @@ function selectView(next) {
   });
   loop.setAttribute("aria-pressed", String(view === "effects" && repeating));
   part = -1;
-  if (film.readyState && film.currentTime !== positions[view]) film.currentTime = positions[view];
+  setDuration();
   state();
 }
 tabs.forEach((tab, i) => {
@@ -190,15 +235,10 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("keyup", e => down.delete(e.key));
 window.addEventListener("blur", () => down.clear());
-film.controls = false;
 // A direct cue link starts paused so playback still requires a deliberate tap.
 if (hasCue) {
   loopStart = letters.indexOf(cue[0]) * 30 + cueKeys.indexOf(cue.slice(1)) * 6;
-  positions.effects = loopStart;
   repeating = true;
+  videos.effects.currentTime = loopStart;
 }
 selectView(hasCue || query.get("tab") === "effects" ? "effects" : "full");
-if (!film.readyState) film.addEventListener("loadedmetadata", () => {
-  if (positions[view]) film.currentTime = positions[view];
-  render();
-}, {once:true});
