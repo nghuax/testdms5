@@ -82,6 +82,9 @@ keys.forEach((b, i) => b.addEventListener("click", () => press(i)));
 function change() { if (film.paused) play(); else film.pause(); }
 start.onclick = play;
 toggle.onclick = film.onclick = change;
+// Keep this tab on its current cue while the whole reel plays separately.
+$(".full-preview").addEventListener("click", () => film.pause());
+$(".full-preview").addEventListener("auxclick", e => { if (e.button === 1) film.pause(); });
 seek.oninput = () => {
   loopStart = indexAt(+seek.value) * 6;
   film.currentTime = +seek.value;
