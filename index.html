@@ -7,8 +7,8 @@
 <meta name="description" content="Browse all six S1 cues and compare 6, 7, 8 and 678. Contains rapid flashes.">
 <title>DMS5 · S1 Preview</title>
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=full1">
-<script src="preview.js?v=full1" defer></script>
+<link rel="stylesheet" href="style.css?v=tabs1">
+<script src="preview.js?v=tabs1" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -18,18 +18,21 @@
   <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
   <symbol id="loop" viewBox="0 0 24 24"><path d="M4 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H4m3-3-3 3 3 3"/></symbol>
   <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-  <symbol id="new-tab" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
   <symbol id="alert" viewBox="0 0 24 24"><path d="M11 4q1-2 2 0l9 15q1 2-1 2H3q-2 0-1-2ZM12 10v4m0 3v.1"/></symbol>
 </svg>
-<main>
+<main data-view="full">
   <header>
     <h1><img src="mark.svg" alt="" width="39" height="39"><b>DMS5</b><span>S1 Preview</span></h1>
+    <div class="tabs" role="tablist" aria-label="Preview mode">
+      <button type="button" role="tab" id="tab-full" aria-controls="viewer" aria-selected="true"><svg aria-hidden="true"><use href="#play"/></svg>Full preview</button>
+      <button type="button" role="tab" id="tab-effects" aria-controls="viewer" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#sliders"/></svg>Effects</button>
+    </div>
     <div class="actions">
-      <a class="full-preview" href="full.html" target="_blank" rel="noopener" aria-label="Full preview (opens in a new tab)" title="Watch all three minutes in a new tab">Full preview<svg aria-hidden="true"><use href="#new-tab"/></svg></a>
       <a class="download" href="preview.mp4?v=6eb1a3fb91" download="DMS5-S1.mp4" aria-label="Download MP4" title="Download the three-minute MP4"><svg aria-hidden="true"><use href="#save"/></svg><span>Download</span> MP4</a>
     </div>
   </header>
-  <div class="deck">
+  <div class="deck" id="viewer" role="tabpanel" aria-labelledby="tab-full">
     <div class="screen">
       <section class="player" aria-label="Video player" id="player">
         <div class="picture">
@@ -42,11 +45,11 @@
           <output id="clock" aria-live="off">0:00</output>
           <input id="timeline" type="range" value="0" min="0" max="180" step="0.01" aria-label="Seek in preview">
           <span class="duration">3:00</span>
-          <button id="loopKey" aria-label="Loop six seconds" aria-pressed="false" title="Loop the current six seconds (L)"><svg><use href="#loop"/></svg></button>
+          <button class="effects-only" id="loopKey" aria-label="Loop six seconds" aria-pressed="false" title="Loop the current six seconds (L)"><svg><use href="#loop"/></svg></button>
           <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
         </div>
       </section>
-      <nav class="pads" aria-label="Choose a six-second section">
+      <nav class="pads effects-only" aria-label="Choose a six-second section">
         <span class="caption">Keys</span>
         <button aria-pressed="true" title="Normal view (0)">Normal</button>
         <button aria-pressed="false" title="6">6</button>
@@ -57,14 +60,15 @@
       </nav>
       <span class="warning compact"><svg aria-hidden="true"><use href="#alert"/></svg>Contains rapid flashes</span>
     </div>
-    <aside>
+    <aside class="effects-only">
       <div class="head"><h2 class="caption">Cues</h2><span id="count">01 / 06</span></div>
       <nav class="cues" aria-label="Choose a cue"></nav>
     </aside>
   </div>
   <footer>
     <span class="warning"><svg aria-hidden="true"><use href="#alert"/></svg>Contains rapid flashes</span>
-    <span class="tip">Q W E R T Y <span>switch cues</span> <i></i> 0 6 7 8 9 <span>switch keys</span></span>
+    <span class="tip full-only">Space <span>play or pause</span> <i></i> F <span>fullscreen</span></span>
+    <span class="tip effects-only">Q W E R T Y <span>switch cues</span> <i></i> 0 6 7 8 9 <span>switch keys</span></span>
   </footer>
   <p role="status" id="message"></p>
 </main>
