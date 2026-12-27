@@ -142,3 +142,17 @@ document.addEventListener("keyup", e => down.delete(e.key));
 window.addEventListener("blur", () => down.clear());
 film.controls = false;
 state();
+// A direct cue link starts paused so playback still requires a deliberate tap.
+const linked = new URLSearchParams(location.search).get("cue")?.toLowerCase();
+if (/^[qwerty](0|6|7|8|678)$/.test(linked)) {
+  const at = letters.indexOf(linked[0]) * 30 + ["0","6","7","8","678"].indexOf(linked.slice(1)) * 6;
+  function selectCue() {
+    loopStart = at;
+    repeating = true;
+    loop.setAttribute("aria-pressed","true");
+    film.currentTime = at;
+    render();
+  }
+  if (film.readyState >= 1) selectCue();
+  else film.addEventListener("loadedmetadata", selectCue, {once:true});
+}
