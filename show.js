@@ -12,7 +12,7 @@ const laser=createLightPlay({root:$('#lightPlay'),announce,ping,exit:()=>light(f
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const pad=n=>String(n).padStart(2,'0'),clamp=(v,low=0,high=1)=>Math.max(low,Math.min(v,high));
 const hint=[
-'Tap the sheep to start counting.',
+'Scroll to fly · Drag the sky to look around.',
 'Drag the sleeper to turn the dream.',
 'How many sheep before you drift off?',
 'Tap the phone. One more notification.',
@@ -27,7 +27,7 @@ const hint=[
 const labels=['Count a sheep','Spin the sleeper','Add a sheep','Check the phone','Raise the pulse','Change channel','Rewind the clock','Spin the Dream Keeper','Watch the selected clip','Play or pause Lull','Restart the night'];
 const tint=['#decbff','#cdb6ff','#fec6ff','#a6deff','#ffb4db','#bbbdff','#ffcfac','#ebd0ff','#c4caff','#b2edff','#e0c6ff'];
 let w=0,h=0,index=-1,pos=0,t=0,previous=0,started=performance.now(),flight=null,paused=reduce.matches;
-let sheep=0,pulse=0,secret=0,turn=0,px=0,py=0,drag=null,cut=0,notifyTimer,lastNav=0,dirty=true;
+let sheep=0,pulse=0,secret=0,turn=0,px=0,py=0,drag=null,cut=0,notifyTimer,dirty=true;
 let energy=0,bins=null,audioCtx=null,analyser=null,kw='',channel=0,call=0,beats=0;
 const pointer={x:0,y:0,active:false};
 const frameImages=all('.cuts img');
@@ -85,7 +85,7 @@ function pauseToggle(value){
   motion.innerHTML=quickIcon(paused?'play':'pause');
   motion.setAttribute('aria-label',paused?'Resume motion':'Pause motion');
   motion.title=(paused?'Resume':'Pause')+' motion (P)';
-  if(paused)flight=null;
+  if(paused){flight=null;pos=index;speed=0;free=null;scrub=null;lookX=lookY=0;updateCopy()}
   background();
 }
 motion.onclick=()=>pauseToggle(!paused);
@@ -142,17 +142,54 @@ pages.forEach((page,i)=>{
   head.innerHTML=head.innerHTML.split(/(<br>|\s+)/).map(k=>!k.trim()||k==='<br>'?k:'<span class="token" style="--step:'+n+++'">'+k+'</span>').join('');
   page.setAttribute('aria-label',names[i]);page.tabIndex=-1;
 });
-function go(n,write=true,focus=false) {
+const main=$('main'),bar=$('.progress i');
+let shown=-1,focusOnArrival=false,lookX=0,lookY=0,free=null,scrub=null,speed=0;
+let wheelDirection=0,lastNotch=0;
+function present(k){
+  if(shown===k)return;
+  shown=k;
+  pages.forEach((p,n)=>{p.hidden=k!==n;p.classList.toggle('visible',k===n)});
+  pages[k].scrollTop=0;
+}
+function updateCopy(){
+  const dist=pos-index;
+  if(Math.abs(dist)<.5||paused||!flight&&scrub===null)present(index);
+  const d=pos-shown;
+  const a=1-clamp((Math.abs(d)-.035)/.33);
+  const alpha=a*a*(3-2*a);
+  const shift=(shown===2||shown===4||shown===6||shown===10)?1:-1;
+  const dx=clamp(d,-.44,.44);
+  main.style.opacity=String(alpha);
+  main.style.transform=Math.abs(dx)<.0001?'none':'perspective(1150px) translate3d('+(dx*shift*9)+'vw,'+(dx*5)+'vh,'+(dx*526)+'px) rotateY('+(-dx*shift*21)+'deg)';
+  main.inert=shown!==index||alpha<.48;
+  target.disabled=!drag&&(!!flight&&Math.abs(dist)>.12||scrub!==null);
+  bar.style.width=(pos+1)*100/pages.length+'%';
+  if(focusOnArrival&&shown===index&&alpha>.65){pages[index].focus({preventScroll:true});focusOnArrival=false}
+}
+// Cubic camera travel starts at the current pose, including on a mid-flight reversal.
+function travel(to,now,fast=false){
+  const span=Math.abs(to-pos);
+  if(paused||index<0||span<.0001){
+    pos=to;speed=0;flight=null;return;
+  }
+  const duration=fast?Math.max(.44,Math.min(1.08,.42+.58*span)):
+    Math.min(3.35,(span<1?.43+.99*span:1.42+.205*(span-1)));
+  const slope=clamp(speed*duration/(to-pos),0,1.95);
+  flight={from:pos,to,start:now,span:duration*1000,slope};
+}
+function go(n,write=true,focus=false,fast=false) {
   if(map.open)map.close();if(laser.isActive())light(false);
   n=clamp(n,0,pages.length-1);
-  if(n===index)return;
-  const old=index,now=performance.now();
-  flight=old<0||paused?null:{from:old,to:n,start:now,span:Math.abs(n-old)>1?1020:830};
-  index=n;lastNav=now;turn=0;pulse=0;dirty=true;drag=null;
+  const now=performance.now();
+  if(n===index&&scrub===null&&(flight||pos===n))return;
+  const old=index;
+  travel(n,now,fast);scrub=null;free=null;
+  index=n;turn=0;pulse=0;dirty=true;drag=null;
   const page=pages[n];
   $('#toast').classList.remove('on');
-  pages.forEach((p,k)=>{p.hidden=k!==n;p.classList.toggle('visible',k===n)});
-  page.scrollTop=0;
+  focusOnArrival=focus;
+  if(old<0||paused)present(n);
+  updateCopy();
   document.documentElement.style.setProperty('--accent',tint[index]);
   if(write&&location.hash!=='#'+page.id){
     try {history.pushState({stop:n},'','#'+page.id)}catch{location.hash=page.id}
@@ -165,13 +202,13 @@ function go(n,write=true,focus=false) {
     }
   }
   $('#route b').textContent=pad(n);$('#location').textContent=names[n];
-  $('.progress i').style.width=(n+1)/pages.length*100+'%';
+
   $('#guide').textContent=hint[n];$('#readout').textContent=pad(n)+' of 10. '+names[n];
   $('#next').setAttribute('aria-label',n===10?'Back to launch':'Next stop, '+names[n+1]);
   $('#next').style.transform=n===10?'rotate(180deg)':'';
   target.title=labels[n];target.setAttribute('aria-label',labels[n]);
   document.title='INSOMNIA — '+names[n]+' · DMS5';
-  if(focus)page.focus({preventScroll:true});
+
 }
 function jump(){go(Math.max(0,pages.findIndex(p=>location.hash==='#'+p.id)),false)}
 window.addEventListener('hashchange',jump);
@@ -200,10 +237,13 @@ function interact(){
   }
 }
 all('.interact').forEach(b=>b.onclick=interact);
-target.onpointerdown=e=>{if(e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,initial:turn,moved:false};target.setPointerCapture(e.pointerId)};
+target.onpointerdown=e=>{if(e.button!==0||target.disabled)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,initial:turn,moved:false};target.setPointerCapture(e.pointerId)};
 target.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId)return;
-  const delta=e.clientX-drag.x;
+  const delta=e.clientX-drag.x,vertical=drag.y-e.clientY;
+  if(drag.scrubbing||(!drag.moved&&Math.abs(vertical)>Math.max(9,Math.abs(delta)*1.6))){
+    drag.scrubbing=true;pull(clamp(vertical/(h*.56),-1,1));return
+  }
   if(Math.abs(delta)>5)drag.moved=true;
   if(drag.moved){turn=drag.initial+delta*.012;dirty=true}
 };
@@ -211,10 +251,10 @@ target.onpointerup=e=>{
   if(!drag)return;
   const dy=e.clientY-drag.y;
   if(!drag.moved&&Math.abs(dy)>45)go(index-Math.sign(dy));
-  else if(!drag.moved)interact();
+  else if(drag.scrubbing)settle(0);else if(!drag.moved)interact();
   drag=null;
 };
-target.onpointercancel=()=>{drag=null};
+target.onlostpointercapture=target.onpointercancel=()=>{if(drag){drag=null;settle(0)}};
 target.onclick=e=>{if(!e.detail)interact()};
 addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'||paused)return;
@@ -227,28 +267,80 @@ function insideScroll(source,delta){
   const page=source.closest?.('section');if(!page)return false;
   return delta<0?page.scrollTop>1:page.scrollHeight-page.scrollTop-page.clientHeight>1;
 }
+function pull(val){
+  if(paused||locked())return;
+  if(scrub===null){scrub=pos;flight=null;speed=0}
+  pos=clamp(scrub+val,0,pages.length-1);dirty=true;
+}
+function settle(val){
+  if(scrub===null)return;
+  const base=Math.abs(index-scrub)<1.1?index:Math.round(scrub);
+  const dest=Math.abs(val)>.14?base+Math.sign(val):Math.round(pos);
+  go(clamp(dest,0,pages.length-1),true,false,true);
+}
 addEventListener('wheel',e=>{
-  if(locked()||e.ctrlKey||insideScroll(e.target,e.deltaY))return;
+  if(locked()||free||drag||e.ctrlKey||insideScroll(e.target,e.deltaY))return;
   const now=performance.now();
-  if(now-lastWheel>170||Math.sign(acc)!==Math.sign(e.deltaY))acc=0;
-  const tail=now-lastWheel<92&&now-lastNav<940;lastWheel=now;
-  if(tail||now-lastNav<(paused?200:620))return;
-  acc+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1);
-  if(Math.abs(acc)>29){go(index+Math.sign(acc));acc=0}
+  const dy=e.deltaY*(e.deltaMode===1?19:e.deltaMode===2?h:1);
+  if(!dy||Math.abs(dy)<1.35||Math.abs(dy)<Math.abs(e.deltaX||0)*.65)return;
+  const direction=Math.sign(dy),reverse=direction!==wheelDirection;
+  const gap=now-lastWheel;
+  if(gap>180||reverse)acc=0;
+  lastWheel=now;wheelDirection=direction;
+  if(!reverse&&(now-lastNotch<360||gap<90&&now-lastNotch<840&&Math.abs(dy)<65))return;
+  if(!reverse&&Math.abs(index-pos)>1.25)return;
+  acc+=dy;
+  if(Math.abs(acc)<28)return;
+  lastNotch=now;acc=0;
+  const next=index+direction;
+  if(next>=0&&next<pages.length)go(next,true,false,!!flight&&reverse);
 },{passive:true});
+// Vertical motion on open space scrubs the actual camera rail. Horizontal motion
+// orbits the scene about the focal plane. The sculptures retain their own controls.
+space.onpointerdown=e=>{
+  if(locked()||paused||e.button!==0||e.isPrimary===false)return;
+  free={id:e.pointerId,x:e.clientX,y:e.clientY,ax:lookX,ay:lookY,mode:'',amount:0};
+  space.setPointerCapture(e.pointerId);
+};
+space.onpointermove=e=>{
+  if(!free||e.pointerId!==free.id||locked()||paused)return;
+  const dx=e.clientX-free.x,dy=e.clientY-free.y;
+  if(!free.mode&&Math.hypot(dx,dy)>6)free.mode=Math.abs(dy)>Math.abs(dx)*1.35?'travel':'orbit';
+  if(free.mode==='orbit'){
+    lookX=clamp(free.ax+dx/Math.min(w,h)*1.32,-.64,.64);
+    lookY=clamp(free.ay+dy/Math.min(w,h)*1.05,-.37,.37);
+  }else if(free.mode==='travel'){
+    free.amount=clamp(-dy/(h*.56),-1,1);
+    pull(free.amount);
+  }
+  dirty=true;
+};
+space.onpointerup=e=>{
+  if(!free||e.pointerId!==free.id)return;
+  const gesture=free;free=null;
+  if(gesture.mode==='travel')settle(gesture.amount);
+};
+space.onlostpointercapture=space.onpointercancel=()=>{if(free){free=null;settle(0)}};
 addEventListener('touchstart',e=>{
+  if(touch&&e.touches.length!==1)settle(0);
   touch=null;
-  if(locked()||e.touches.length!==1||e.target.closest('input,button#object'))return;
+  if(locked()||e.touches.length!==1||e.target.closest('input,button#object')||e.target===space&&!paused&&free)return;
   const p=e.touches[0];
-  touch={x:p.clientX,y:p.clientY,container:e.target,up:insideScroll(e.target,-1),down:insideScroll(e.target,1)};
+  touch={x:p.clientX,y:p.clientY,up:insideScroll(e.target,-1),down:insideScroll(e.target,1)};
+},{passive:true});
+addEventListener('touchmove',e=>{
+  if(!touch||locked()||e.touches.length!==1||flight)return;
+  const p=e.touches[0],dy=touch.y-p.clientY,dx=touch.x-p.clientX;
+  if(Math.abs(dy)>Math.max(12,Math.abs(dx))&&!(dy>0?touch.down:touch.up))pull(clamp(dy/(h*.56),-1,1));
 },{passive:true});
 addEventListener('touchend',e=>{
   if(!touch||locked())return;
   const p=e.changedTouches[0],dy=touch.y-p.clientY,dx=touch.x-p.clientX;
   if(Math.abs(dy)>Math.max(40,Math.abs(dx))&&!(dy>0?touch.down:touch.up))go(index+Math.sign(dy));
+  else if(scrub!==null)settle(0);
   touch=null;
 },{passive:true});
-addEventListener('touchcancel',()=>touch=null);
+addEventListener('touchcancel',()=>{touch=null;settle(0)});
 function postcard(){
   const card=makeCanvas(space.width,space.height),ctx=card.getContext('2d');
   ctx.drawImage(space,0,0);ctx.scale(space.width/w,space.height/h);laser.snapshot(ctx);
@@ -314,16 +406,20 @@ function frame(now){
       let v=0;for(let k=0;k<24;k++)v+=bins[k];energy+=((v/(24*255))-energy)*.31;
     }else energy=0;
   }
-  pos=index;
-  if(flight){
-    const q=clamp((now-flight.start)/flight.span),eased=q*q*(3-2*q);
-    const {from,to}=flight;
-    if(q===1)flight=null;
-    else if(Math.abs(to-from)===1)pos=from+(to-from)*eased;
-    else pos=eased<.5?from+Math.sign(to-from)*eased:to-Math.sign(to-from)*(1-eased);
+  if(!paused){
+    if(!free){const drift=Math.exp(-delta*2.55);lookX*=drift;lookY*=drift}
+    if(flight){
+      const q=clamp((now-flight.start)/flight.span);
+      const {from,to,slope,span}=flight;
+      const a=q*q*(3-2*q)+slope*q*(1-q)*(1-q);
+      pos=from+(to-from)*a;
+      speed=(to-from)*(6*q*(1-q)+slope*(1-q)*(1-3*q))*1000/span;
+      if(q>=1){flight=null;pos=index;speed=0}
+    }
   }
+  updateCopy();
   const bg=atmosphere.readyState>=2&&atmosphere.videoWidth?atmosphere:poster;
-  const obj=stage.draw(c,{w,h,t,bg,pos,px,py,fire:pulse,wheel:sheep,pointer,game:play,turn,level:energy,
+  const obj=stage.draw(c,{w,h,t,bg,pos,px,py,lookX,lookY,speed,index,paused,fire:pulse,wheel:sheep,pointer,game:play,turn,level:energy,
     intro:paused?1:clamp((now-started)/940),secret,still:frameImages[cut],bins,channel,beats,call,screen:frameImages[channel-1]});
   if(play)laser.tick(now,obj.guide.x,obj.guide.y,paused);
   if(!play&&!drag){
@@ -333,5 +429,5 @@ function frame(now){
   dirty=false;
 }
 resize();addEventListener('resize',resize);
-jump();lastNav=-999;pauseToggle(paused);requestAnimationFrame(frame);
+jump();pauseToggle(paused);requestAnimationFrame(frame);
 })();

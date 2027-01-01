@@ -1,4 +1,4 @@
-/* Native DMS5 sculpture viewer. Orthographic, right-handed, Y up, camera on +Z.
+/* DMS5 sculptures. Full-frame perspective rendering and individual studio views.
    Draw the returned transparent canvas before using the same size again. */
 (function(global){
   'use strict';
@@ -118,14 +118,21 @@
         n[j]*=inv;n[j+1]*=inv;n[j+2]*=inv;
       }
     }
-    return {p,n,idx,xyz,norm,mat,clock:key==='clock'};
+    let extent=0;
+    for(let i=0;i<p.length;i+=3)extent=Math.max(extent,p[i]*p[i]+p[i+1]*p[i+1]+p[i+2]*p[i+2]);
+    return {p,n,idx,xyz,norm,mat,bound:Math.sqrt(extent),clock:key==='clock'};
+  }
+  const violet=[197,168,255],matrix=new Float64Array(9);
+  function rotate(m,yaw=0,pitch=0,roll=0){
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(pitch),sx=Math.sin(pitch),cz=Math.cos(roll),sz=Math.sin(roll);
+    m[0]=cz*cy-sz*sx*sy;m[1]=sz*cy+cz*sx*sy;m[2]=-cx*sy;
+    m[3]=-sz*cx;m[4]=cz*cx;m[5]=sx;
+    m[6]=cz*sy+sz*sx*cy;m[7]=sz*sy-cz*sx*cy;m[8]=cx*cy;
   }
   function project(model,size,yaw,pitch,roll){
     const {p,n,xyz,norm}=model;
-    const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(pitch),sx=Math.sin(pitch),cz=Math.cos(roll),sz=Math.sin(roll);
-    const a=cz*cy-sz*sx*sy,b=-sz*cx,c=cz*sy+sz*sx*cy;
-    const d=sz*cy+cz*sx*sy,e=cz*cx,f=sz*sy-cz*sx*cy;
-    const g=-cx*sy,h=sx,k=cx*cy;
+    rotate(matrix,yaw,pitch,roll);
+    const [a,d,g,b,e,h,c,f,k]=matrix;
     let r=1;
     for(let j=0;j<p.length;j+=3){
       let x=p[j],y=p[j+1],z=p[j+2];
@@ -148,7 +155,7 @@
     const hi=((((a>>>8)&m)*(256-weight)+((b>>>8)&m)*weight)&0xff00ff00);
     return lo|hi;
   }
-  function draw(model,target,color,screen){
+  function draw(model,target,color,screen,perspective=false){
     const {xyz:p,norm:n,idx,mat}=model;
     const {size,zbuf,pixels}=target;
     const red=color[0]/255,green=color[1]/255,blue=color[2]/255;
@@ -160,8 +167,8 @@
       const ux=by-cy,uy=cx-bx,vx=cy-ay,vy=ax-cx;
       const det=ux*vy-uy*vx;
       if(det>=-1e-6)continue;
-      const lo=Math.ceil(Math.min(ax,bx,cx)),hi=Math.floor(Math.max(ax,bx,cx));
-      const top=Math.ceil(Math.min(ay,by,cy)),bottom=Math.floor(Math.max(ay,by,cy));
+      const lo=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),hi=Math.min(size-1,Math.floor(Math.max(ax,bx,cx)));
+      const top=Math.max(0,Math.ceil(Math.min(ay,by,cy))),bottom=Math.min(size-1,Math.floor(Math.max(ay,by,cy)));
       if(lo>hi||top>bottom)continue;
       const iz=1/det,zc=p[c+2],za=(p[a+2]-zc)*iz,zb=(p[b+2]-zc)*iz;
       const nx=n[c],ny=n[c+1],nz=n[c+2];
@@ -190,10 +197,10 @@
           let B=Math.min(255,((light>>>16)&255)+accent*blue);
           // Bind the selected Lull frame to the original glass using local vertex coordinates.
           if(screen&&surface===(glass<<16)){
-            const base=model.p;
+            const base=perspective?model.uv:model.p,scale=perspective?1/depth:1;
             const X=base[c]+((base[a]-base[c])*u+(base[b]-base[c])*v)*iz;
             const Y=base[c+1]+((base[a+1]-base[c+1])*u+(base[b+1]-base[c+1])*v)*iz;
-            const sx=channel((X+.9492)*181),sy=channel((.3993-Y)*227);
+            const sx=channel((X*scale+.9492)*181),sy=channel((.3993-Y*scale)*227);
             const j=(sy*256+sx)*4;
             const signal=sy%4===0?.55:.84;
             R=channel(R*.36+screen[j]*signal);
@@ -205,24 +212,295 @@
       }
     }
   }
+  // Positions are relative to a camera looking down -Z. Scene offsets arrive
+  // with Y down and positive forward distance; mesh coordinates remain Y up.
+  const vertexSource=`
+    attribute vec3 position;
+    attribute vec3 normal;
+    attribute float material;
+    uniform mat3 rotation;
+    uniform vec3 centre;
+    uniform vec2 lens;
+    uniform float radius, nearClip;
+    varying vec3 viewNormal;
+    varying vec3 toCamera;
+    varying vec2 glassUV;
+    varying float layer;
+    void main(){
+      vec3 eye=centre+rotation*position*radius;
+      float depth=-eye.z;
+      gl_Position=vec4(eye.xy*lens,depth-2.0*nearClip,depth);
+      viewNormal=rotation*normal;
+      toCamera=-eye;
+      glassUV=vec2((position.x+.9492)*181.0,(.3993-position.y)*227.0);
+      layer=material;
+    }`;
+  const fragmentSource=`
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec3 viewNormal;
+    varying vec3 toCamera;
+    varying vec2 glassUV;
+    varying float layer;
+    uniform sampler2D studioMap, signalMap;
+    uniform vec3 tint;
+    uniform float opacity;
+    uniform bool broadcast;
+    void main(){
+      // Rotate into the local viewing frame. A moving camera slides the
+      // reflected strips across the surface even when its pose is fixed.
+      vec3 v=normalize(toCamera);
+      vec3 n=viewNormal;
+      float facing=dot(n,v);
+      n=vec3(n.xy-v.xy*((n.z+facing)/(1.0+v.z)),facing);
+      vec2 uv=128.0+n.xy*(127.5/max(.0001,dot(abs(n),vec3(1.0))));
+      uv.y+=256.0*floor(layer+.5);
+      vec4 light=texture2D(studioMap,uv/vec2(256.0,1792.0));
+      vec3 rgb=min(vec3(1.0),light.rgb+tint*light.a);
+      if(broadcast && abs(layer-4.0)<.5){
+        vec2 pixel=clamp(glassUV,0.0,255.0);
+        vec3 signal=texture2D(signalMap,(pixel+.5)/256.0).rgb;
+        float stripe=mod(floor(pixel.y),4.0)<.5?.55:.84;
+        rgb=rgb*vec3(.36,.36,.44)+stripe*signal;
+      }
+      gl_FragColor=vec4(min(rgb,vec3(1.0))*opacity,opacity);
+    }`;
+
+  function makeStage(gl){
+    const program=gl.createProgram();
+    function attach(type,source){
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,source);gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    attach(gl.VERTEX_SHADER,vertexSource);
+    attach(gl.FRAGMENT_SHADER,fragmentSource);
+    gl.bindAttribLocation(program,0,'position');
+    gl.bindAttribLocation(program,1,'normal');
+    gl.bindAttribLocation(program,2,'material');
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const u={};
+    for(const key of ['lens','nearClip','rotation','centre','radius','opacity','tint','broadcast','studioMap','signalMap']){
+      u[key]=gl.getUniformLocation(program,key);
+    }
+    function texture(unit,height,bytes){
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,height,0,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+    }
+    texture(0,7*256,new Uint8Array(atlas.buffer));
+    texture(1,256,null);
+    gl.uniform1i(u.studioMap,0);
+    gl.uniform1i(u.signalMap,1);
+    gl.enable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0,0,0,0);
+    for(let a=0;a<3;a++)gl.enableVertexAttribArray(a);
+    const buffers=new Map();
+    function upload(model){
+      // Preserve per-face materials at shared edges without expanding every
+      // triangle. Only vertices used by more than one material are split.
+      const {p,n,idx,mat}=model;
+      const slots=new Int32Array(p.length/3*7).fill(-1);
+      const indices=new Uint16Array(idx.length);
+      const vertices=new Float32Array(idx.length*7);
+      let count=0;
+      for(let t=0;t<idx.length;t++){
+        const v=idx[t],m=mat[(t/3)|0],slot=7*v+m;
+        if(slots[slot]<0){
+          const i=count*7,a=3*v;
+          vertices[i]=p[a];vertices[i+1]=p[a+1];vertices[i+2]=p[a+2];
+          vertices[i+3]=n[a];vertices[i+4]=n[a+1];vertices[i+5]=n[a+2];vertices[i+6]=m;
+          slots[slot]=count++;
+        }
+        indices[t]=slots[slot];
+      }
+      const vertex=gl.createBuffer(),index=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,vertex);
+      gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,count*7),gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+      const batch={vertex,index,count:indices.length};
+      buffers.set(model,batch);
+      return batch;
+    }
+    const matrix=new Float32Array(9);
+    return function paint(w,h,focal,near,visible){
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(u.lens,2*focal/w,2*focal/h);
+      gl.uniform1f(u.nearClip,near);
+      for(const {item,model} of visible){
+        const {x,y,z,radius,yaw,pitch,roll,color=violet,alpha=1,screen}=item;
+        const batch=buffers.get(model)||upload(model);
+        gl.bindBuffer(gl.ARRAY_BUFFER,batch.vertex);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,batch.index);
+        gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);
+        gl.vertexAttribPointer(1,3,gl.FLOAT,false,28,12);
+        gl.vertexAttribPointer(2,1,gl.FLOAT,false,28,24);
+        rotate(matrix,yaw,pitch,roll);
+        gl.uniformMatrix3fv(u.rotation,false,matrix);
+        gl.uniform3f(u.centre,x,-y,-z);
+        gl.uniform1f(u.radius,radius);
+        gl.uniform3f(u.tint,color[0]/255,color[1]/255,color[2]/255);
+        gl.uniform1f(u.opacity,alpha);
+        gl.uniform1i(u.broadcast,screen?1:0);
+        if(screen){
+          const signal=new Uint8Array(screen.buffer,screen.byteOffset,screen.byteLength);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,signal);
+        }
+        if(alpha<1){
+          // For fades, resolve the nearest surface first so overlapping wool,
+          // eyes and clock parts do not darken through one another.
+          gl.colorMask(false,false,false,false);
+          gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_SHORT,0);
+          gl.colorMask(true,true,true,true);
+          gl.enable(gl.BLEND);
+        }
+        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_SHORT,0);
+        if(alpha<1)gl.disable(gl.BLEND);
+      }
+    };
+  }
+  // CPU fallback for artwork exports and devices without WebGL. It uses the
+  // same projection, material atlas and depth test as the full canvas pass.
+  function projectScene(model,item,w,h,focal,near){
+    const {x,y,z,radius,yaw,pitch,roll,screen}=item;
+    const {p,n,xyz,norm}=model;
+    rotate(matrix,yaw,pitch,roll);
+    const [a,d,g,b,e,hx,c,f,k]=matrix;
+    let left=w,right=0,top=h,bottom=0;
+    const uv=screen?(model.uv||(model.uv=new Float32Array(p.length))):null;
+    for(let j=0;j<p.length;j+=3){
+      const px=p[j],py=p[j+1],pz=p[j+2];
+      const X=x+radius*(a*px+b*py+c*pz);
+      const Y=-y+radius*(d*px+e*py+f*pz);
+      const Z=Math.max(near,z-radius*(g*px+hx*py+k*pz));
+      const inv=1/Z,dx=w*.5+focal*X*inv,dy=h*.5-focal*Y*inv;
+      left=Math.min(dx,left);right=Math.max(dx,right);
+      top=Math.min(dy,top);bottom=Math.max(dy,bottom);
+      xyz[j]=dx;xyz[j+1]=dy;xyz[j+2]=inv;
+      // Perspective-correct interpolation. The octahedral map cancels the
+      // common reciprocal depth scale during normal lookup.
+      const nx=n[j],ny=n[j+1],nz=n[j+2];
+      const rx=a*nx+b*ny+c*nz,ry=d*nx+e*ny+f*nz,rz=g*nx+hx*ny+k*nz;
+      const len=1/Math.sqrt(X*X+Y*Y+Z*Z);
+      const facing=(-rx*X-ry*Y+rz*Z)*len,shift=(rz+facing)*len/(1+Z*len);
+      norm[j]=(rx+X*shift)*inv;norm[j+1]=(ry+Y*shift)*inv;norm[j+2]=facing*inv;
+      if(uv){uv[j]=px*inv;uv[j+1]=py*inv}
+    }
+    left=Math.max(left,0);top=Math.max(top,0);
+    right=Math.min(right,w);bottom=Math.min(bottom,h);
+    if(left>=right||top>=bottom)return;
+    const span=Math.max(right-left,bottom-top);
+    const size=span<48?64:span<100?128:span<205?256:span<320?384:span<444?512:576;
+    const scale=(size-4)/span;
+    const ox=(left+right)*.5-size*.5/scale,oy=(top+bottom)*.5-size*.5/scale;
+    for(let j=0;j<p.length;j+=3){
+      xyz[j]=(xyz[j]-ox)*scale-.5;
+      xyz[j+1]=(xyz[j+1]-oy)*scale-.5;
+    }
+    return {size,ox,oy,side:size/scale};
+  }
+
   global.makeSculptures=function(makeCanvas,models){
     if(!atlas)atlas=studio();
     const cache=new Map(),targets=new Map();
-    return function render(key,size,yaw=0,pitch=0,roll=0,accent=[197,168,255],screen=null){
+    function geometry(key){
       let model=cache.get(key);
       if(!model){model=prepare(key,models[key]);cache.set(key,model)}
+      return model;
+    }
+    function targetFor(size){
       let target=targets.get(size);
       if(!target){
         const canvas=makeCanvas(size,size),ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size);
         const pixels=new Uint32Array(img.data.buffer,img.data.byteOffset,size*size);
         target={size,canvas,ctx,img,pixels,zbuf:new Float32Array(size*size)};
-        if(targets.size>=4)targets.delete(targets.keys().next().value);
+        if(targets.size>=6)targets.delete(targets.keys().next().value);
         targets.set(size,target);
       }
+      return target;
+    }
+    function render(key,size,yaw=0,pitch=0,roll=0,accent=violet,screen=null){
+      const model=geometry(key),target=targetFor(size);
       project(model,size,yaw,pitch,roll);
       draw(model,target,accent,screen);
       target.ctx.putImageData(target.img,0,0);
       return target.canvas;
+    }
+
+    let surface,gl,paint,attempted=false,lost=false;
+    function init(){
+      attempted=true;
+      surface=makeCanvas(1,1);
+      gl=surface.getContext('webgl',{antialias:true,alpha:true,depth:true,premultipliedAlpha:true});
+      if(!gl||typeof gl.isContextLost!=='function'){gl=null;return}
+      surface.addEventListener('webglcontextlost',event=>{
+        event.preventDefault();lost=true;paint=null;
+      });
+      surface.addEventListener('webglcontextrestored',()=>{lost=false});
+    }
+    render.scene=function(ctx,w,h,focal,items){
+      if(!(w>0&&h>0&&focal>0)||!items.length)return;
+      const visible=[];
+      let near=Infinity;
+      const fx=w/(2*focal),fy=h/(2*focal),sx=Math.sqrt(1+fx*fx),sy=Math.sqrt(1+fy*fy);
+      for(const item of items){
+        const {key,x,y,z,radius,alpha=1}=item;
+        if(!(radius>0&&z>0&&alpha>.001)||!models[key])continue;
+        // Conservative sphere/frustum culling includes the extra silhouette
+        // visible when the camera passes near the edge of a sculpture.
+        const model=geometry(key),r=radius*model.bound;
+        if(Math.abs(x)>z*fx+r*sx||Math.abs(y)>z*fy+r*sy||radius*focal/z<.6)continue;
+        visible.push({item,model});
+        near=Math.min(near,.45*Math.max(z-r,.05*radius));
+      }
+      if(!visible.length)return;
+      visible.sort((a,b)=>b.item.z-a.item.z);
+      try{
+        if(!attempted)init();
+        if(gl&&!lost&&!gl.isContextLost()){
+          const ratio=Math.min(ctx.canvas.width/w,ctx.canvas.height/h,Math.sqrt(2400000/(w*h)));
+          const W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio));
+          if(surface.width!==W)surface.width=W;
+          if(surface.height!==H)surface.height=H;
+          if(!paint)paint=makeStage(gl);
+          paint(w,h,focal,near,visible);
+          if(!gl.isContextLost()){
+            ctx.drawImage(surface,0,0,w,h);
+            return;
+          }
+        }
+      }catch{
+        // Canvas implementations such as napi-rs reject the webgl context
+        // name. A lost device, in contrast, can recreate its resources.
+        if(!lost&&!(gl&&gl.isContextLost())){gl=null;paint=null}
+      }
+      ctx.save();
+      const opacity=ctx.globalAlpha;
+      for(const {item,model} of visible){
+        const rect=projectScene(model,item,w,h,focal,near);
+        if(!rect)continue;
+        const {size,ox,oy,side}=rect,target=targetFor(size);
+        draw(model,target,item.color||violet,item.screen,true);
+        target.ctx.putImageData(target.img,0,0);
+        ctx.globalAlpha=opacity*(item.alpha??1);
+        ctx.drawImage(target.canvas,ox,oy,side,side);
+      }
+      ctx.restore();
     };
+    return render;
   };
 })(window);

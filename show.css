@@ -129,3 +129,12 @@ dl{margin:8px 0;font-size:12px}dl div{padding:.3em 0}.cuts{margin-top:5px}.cuts 
 @media(max-width:365px){.actions{gap:12px}.primary,.quiet{font-size:14px}.byline{font-size:13.5px}.body{font-size:13px}}
 body.still *,body.still *:after{transition-duration:0s!important;animation:none!important}
 @media(prefers-reduced-motion:reduce){body:not(.resumed) *,body:not(.resumed) *:after{animation:none!important;transition:none!important}}
+
+/* The backdrop receives drag gestures independently of each model. */
+#space{pointer-events:auto;touch-action:none;cursor:grab}
+#space:active{cursor:grabbing}
+main{transform-origin:50% 50%;will-change:opacity,transform}
+main[inert],main[inert] section,#object:disabled{pointer-events:none}
+.progress i{transition:none}
+@media(min-width:770px){.home{pointer-events:none}.home .actions,.home .byline a{pointer-events:auto}}
+@media(max-width:769px){#guide{font-size:clamp(13px,3.55vw,17px)}}
