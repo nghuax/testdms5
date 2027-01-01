@@ -2,98 +2,143 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0d10">
-<meta name="description" content="Watch the full S1 performance or compare the audience effects across six scenes. Contains rapid flashes.">
-<title>DMS5 · S1 Preview</title>
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=subscenes1">
-<script src="preview.js?v=subscenes1" defer></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0816">
+<meta name="description" content="You’re invited to INSOMNIA, a live audiovisual performance by Ba Miền Bros at RMIT University Vietnam. Follow a student through five chapters of a sleepless night.">
+<title>INSOMNIA — DMS5, Ba Miền Bros</title>
+<link rel="icon" type="image/svg+xml" href="media/mark.svg">
+<link rel="stylesheet" href="show.css">
+<link rel="stylesheet" href="lasers.css">
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" hidden>
-  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1.4 1 0 2L8 21q-2 1-2-1Z" stroke="none" fill="currentColor"/></symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5v14m10-14v14" stroke-width="4.8" stroke-linecap="round"/></symbol>
-  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
-  <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
-  <symbol id="loop" viewBox="0 0 24 24"><path d="M4 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H4m3-3-3 3 3 3"/></symbol>
-  <symbol id="restart" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 1.6 7.4" stroke-linejoin="round" stroke-linecap="round"/></symbol>
-  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/></symbol>
-  <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
-  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
-  <symbol id="alert" viewBox="0 0 24 24"><path d="M11 4q1-2 2 0l9 15q1 2-1 2H3q-2 0-1-2ZM12 10v4m0 3v.1"/></symbol>
-</svg>
-<main data-view="full">
-  <header>
-    <h1><img src="mark.svg" alt="" width="39" height="39"><b>DMS5</b><span>S1 Preview</span></h1>
-    <div class="tabs" role="tablist" aria-label="Preview mode">
-      <button type="button" role="tab" id="tab-full" aria-controls="viewer" aria-selected="true"><svg aria-hidden="true"><use href="#play"/></svg>Full preview</button>
-      <button type="button" role="tab" id="tab-effects" aria-controls="viewer" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#sliders"/></svg>Effects</button>
-    </div>
-    <div class="actions">
-      <a class="download" href="performance.mp4?v=7c157a4c22" download="DMS5-S1-Performance.mp4" aria-label="Download MP4" title="Download the full performance"><svg aria-hidden="true"><use href="#save"/></svg><span>Download</span> MP4</a>
-    </div>
-  </header>
-  <div class="deck" id="viewer" role="tabpanel" aria-labelledby="tab-full">
-    <div class="screen">
-      <section class="player" aria-label="Video player" id="player">
-        <div class="picture">
-          <video id="performance" playsinline preload="none" controls poster="performance.jpg?v=7c157a4c22" src="performance.mp4?v=7c157a4c22" aria-label="Full S1 performance with sound and flashing images"><a href="performance.mp4?v=7c157a4c22">Open the performance</a></video>
-          <video id="film" hidden playsinline muted preload="none" controls poster="poster.jpg?v=53f09f0aba" src="preview.mp4?v=53f09f0aba" aria-label="S1 effects preview, silent, flashing images"> <a href="preview.mp4?v=53f09f0aba">Open the MP4</a></video>
-          <button id="start" class="start" aria-label="Play preview"><svg><use href="#play"/></svg></button>
-          <div class="busy" hidden>Loading</div>
-        </div>
-        <div class="transport">
-          <button id="toggle" aria-label="Play" title="Play (space)"><svg><use href="#play"/></svg></button>
-          <output id="clock" aria-live="off">0:00</output>
-          <input id="timeline" type="range" value="0" min="0" max="383.5" step="0.01" aria-label="Seek in preview">
-          <span class="duration">6:23</span>
-          <button class="full-only" id="mute" title="Mute" aria-label="Mute"><svg><use href="#speaker"/></svg></button>
-          <input class="full-only" id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
-          <button class="effects-only" id="loopKey" aria-label="Loop six seconds" aria-pressed="false" title="Loop the current six seconds (L)"><svg><use href="#loop"/></svg></button>
-          <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
-        </div>
-      </section>
-      <section class="subscene-panel full-only" aria-labelledby="subscene-title">
-        <div class="head">
-          <h2 id="subscene-title" class="caption">Subscenes</h2>
-          <button type="button" id="all-subscenes" aria-controls="subscenes" aria-expanded="false">
-            <span>Show all 30</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
-          </button>
-        </div>
-        <nav id="subscenes" aria-label="Jump to a subscene"></nav>
-      </section>
-      <nav class="pads effects-only" aria-label="Choose a six-second section">
-        <span class="caption">Keys</span>
-        <button aria-pressed="true" title="Normal view (0)">Normal</button>
-        <button aria-pressed="false" title="6">6</button>
-        <button aria-pressed="false" title="7">7</button>
-        <button aria-pressed="false" title="8">8</button>
-        <button aria-pressed="false" title="6 + 7 + 8 (9)">6+7+8</button>
-        <span class="seconds">6s each</span>
-      </nav>
-      <span class="warning compact"><svg aria-hidden="true"><use href="#alert"/></svg>Contains rapid flashes</span>
-    </div>
-    <aside class="effects-only">
-      <div class="head"><h2 class="caption">Cues</h2><span id="count">01 / 06</span></div>
-      <nav class="cues" aria-label="Choose a cue"></nav>
-    </aside>
-    <aside class="full-only">
-      <div class="head">
-        <h2 class="caption">Scenes</h2>
-        <button type="button" id="opening" title="Play from the beginning (0:00)"><svg aria-hidden="true"><use href="#restart"/></svg>Opening</button>
-      </div>
-      <nav class="scenes" aria-label="Jump to a scene"></nav>
-    </aside>
-  </div>
-  <footer>
-    <span class="warning"><svg aria-hidden="true"><use href="#alert"/></svg>Contains rapid flashes</span>
-    <span class="tip full-only">Space <span>play or pause</span> <i></i> F <span>fullscreen</span></span>
-    <span class="tip effects-only">Q W E R T Y <span>switch cues</span> <i></i> 0 6 7 8 9 <span>switch keys</span></span>
-  </footer>
-  <p role="status" id="message"></p>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><path d="M1 12h5m12 0h5M12 1v5m0 12v5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M4 6.5h3l2-3h6l2 3h3q2 0 2 2V18q0 2-2 2H4q-2 0-2-2V8.5q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/><path d="M19 10h-.5"/></symbol>
+<symbol id="ear" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M4 14v6h16v-6M12 3v12m-5-5 5 5 5-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8 0V5"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0Q13 11 24 12 13 13 12 24 11 13 0 12 11 11 12 0"/></symbol>
+</defs></svg>
+<div id="media" aria-hidden="true">
+<img id="poster" src="media/atmosphere.jpg" alt="" fetchpriority="high">
+<video id="atmosphere" playsinline muted loop preload="auto" disablepictureinpicture src="media/atmosphere.mp4"></video>
+<audio id="score" loop preload="none" src="media/lull.m4a"></audio>
+</div>
+<canvas id="space" aria-hidden="true"></canvas>
+<header>
+<a href="#launch" class="brand" aria-label="DMS5 home"><img src="media/mark.svg" alt="">DMS5</a>
+<nav aria-label="Main"><a href="#show">The show</a><a href="#lull">Chapters</a><a href="#gallery">Gallery</a><a href="#invitation">Invitation</a></nav>
+<div class="tools">
+<button id="lasers" aria-label="Lasers" title="Lasers (L)" aria-pressed="false"><svg aria-hidden="true"><use href="#target"/></svg><span>Lasers</span></button>
+<button id="sound" title="Sound on or off (M)" aria-label="Sound on or off" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ear"/><path class="mute" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+<button id="cameraBtn" aria-label="Save a postcard" title="Save a postcard (C)"><svg aria-hidden="true"><use href="#camera"/></svg><span>Postcard</span></button>
+</div>
+</header>
+<nav id="waypoints" aria-label="All stops"></nav>
+<button id="object" title="Count a sheep" aria-label="Count a sheep"></button>
+<main>
+<section id="launch" data-name="Launch" class="home">
+<h1 class="sr">Insomnia</h1>
+<p class="lead">Inside the dream of<br>a sleepless mind.</p>
+<p class="byline">A live audiovisual performance by <a href="#crew">Ba Miền Bros</a><span>RMIT Vietnam</span></p>
+<div class="actions"><a class="primary" href="#show">Enter the night <svg aria-hidden="true"><use href="#arr"/></svg></a><a class="quiet" href="#invitation">Open invitation</a></div>
+</section>
+<section id="show" data-name="The show" hidden>
+<p class="eyebrow">DMS5 &nbsp; / &nbsp; Live performance</p>
+<h2>Still awake?</h2>
+<p class="body">A student counts sheep. A phone lights up. By the time the alarm rings, sleep still hasn’t come.</p>
+<p class="body">In <em>INSOMNIA</em>, volunteers on stage use everyday objects to change the projections and sound in real time. Follow them through five chapters of one sleepless night.</p>
+<div class="actions"><a href="#lull" class="primary">Explore the chapters <svg aria-hidden="true"><use href="#arr"/></svg></a><a class="quiet" href="#crew">Meet the team</a></div>
+</section>
+<section id="lull" data-name="Lull" class="chapter right" hidden>
+<p class="eyebrow">Chapter 01 &nbsp; / &nbsp; 05</p>
+<h2>Lull</h2>
+<p class="hook">One sheep. Two sheep.</p>
+<p class="body">The bedroom drifts away. The flock grows with every count, until a vibration cuts through the quiet.</p>
+<div class="actions"><button class="primary interact">Count a sheep <svg aria-hidden="true"><use href="#spark"/></svg></button><button class="quiet" data-teaser><svg aria-hidden="true"><use href="#play"/></svg> Watch Lull</button></div>
+</section>
+<section id="null" data-name="Null" class="chapter " hidden>
+<p class="eyebrow">Chapter 02 &nbsp; / &nbsp; 05</p>
+<h2>Null</h2>
+<p class="hook">Just one more scroll.</p>
+<p class="body">A thumb moves in the dark. The same images come around faster and faster. The student looks up and an hour has gone.</p>
+<div class="actions"><button class="primary interact">Check the phone <svg aria-hidden="true"><use href="#spark"/></svg></button><a href="#escape" class="quiet">Next chapter <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
+</section>
+<section id="escape" data-name="Escape" class="chapter right" hidden>
+<p class="eyebrow">Chapter 03 &nbsp; / &nbsp; 05</p>
+<h2>Escape</h2>
+<p class="hook">A can cracks open.</p>
+<p class="body">A drink to get through the night. The hiss turns into a pulse. With every sip, the room beats a little faster.</p>
+<div class="actions"><button class="primary interact">Raise the pulse <svg aria-hidden="true"><use href="#spark"/></svg></button><a href="#fracture" class="quiet">Next chapter <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
+</section>
+<section id="fracture" data-name="Fracture" class="chapter " hidden>
+<p class="eyebrow">Chapter 04 &nbsp; / &nbsp; 05</p>
+<h2>Fracture</h2>
+<p class="hook">The city comes apart.</p>
+<p class="body">Streets tilt. Buildings fold overhead. A familiar walk home turns into a maze of broken perspectives.</p>
+<div class="actions"><button class="primary interact">Change channel <svg aria-hidden="true"><use href="#spark"/></svg></button><a href="#loop" class="quiet">Next chapter <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
+</section>
+<section id="loop" data-name="Loop" class="chapter right" hidden>
+<p class="eyebrow">Chapter 05 &nbsp; / &nbsp; 05</p>
+<h2>Loop</h2>
+<p class="hook">The alarm goes off.</p>
+<p class="body">Morning light spills across the bed. The student has heard every tick of the clock. Tonight the counting starts again.</p>
+<div class="actions"><button class="primary interact">Rewind the clock <svg aria-hidden="true"><use href="#spark"/></svg></button><a href="#crew" class="quiet">Meet the team <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
+</section>
+<section id="crew" data-name="The team" hidden>
+<p class="eyebrow">Digital Media Studio 5 &nbsp; / &nbsp; RMIT Vietnam</p>
+<h2>Ba Miền Bros</h2>
+<dl>
+<div><dt>Nguyen Gia Toan Phu Nghia</dt><dd>Generative visuals</dd></div>
+<div><dt>Luong Duc Hung</dt><dd>Sound design</dd></div>
+<div><dt>Nguyen Quoc Cao Tri</dt><dd>Project management</dd></div>
+<div><dt>Nguyen Tran Phuc Duong</dt><dd>Art direction</dd></div>
+<div><dt>Ngo Dac Phu</dt><dd>Interactive systems</dd></div>
+</dl>
+<a href="#gallery" class="quiet">Visit the gallery <svg aria-hidden="true"><use href="#arr"/></svg></a>
+</section>
+<section id="gallery" data-name="Gallery" hidden>
+<p class="eyebrow">Lull &nbsp; / &nbsp; <span id="cut">01</span> &nbsp; of &nbsp; 06</p>
+<h2>The gallery</h2>
+<div class="cuts"><button data-cut="0" data-teaser><img src="media/scene1.jpg" alt=""><span>Space Boi</span><small>00:00</small><svg aria-hidden="true"><use href="#play"/></svg></button><button data-cut="1" data-teaser><img src="media/scene2.jpg" alt=""><span>The Flock</span><small>00:08</small><svg aria-hidden="true"><use href="#play"/></svg></button><button data-cut="2" data-teaser><img src="media/scene3.jpg" alt=""><span>Blue Runner</span><small>00:16</small><svg aria-hidden="true"><use href="#play"/></svg></button><button data-cut="3" data-teaser><img src="media/scene4.jpg" alt=""><span>Flight</span><small>00:24</small><svg aria-hidden="true"><use href="#play"/></svg></button><button data-cut="4" data-teaser><img src="media/scene5.jpg" alt=""><span>Threshold</span><small>00:32</small><svg aria-hidden="true"><use href="#play"/></svg></button><button data-cut="5" data-teaser><img src="media/scene6.jpg" alt=""><span>The Last Dream</span><small>00:40</small><svg aria-hidden="true"><use href="#play"/></svg></button></div>
+</section>
+<section id="soundscape" data-name="Sound" hidden>
+<p class="eyebrow">Sound &nbsp; / &nbsp; Chapter 01</p><h2>Listen to Lull</h2>
+<p class="body">Hear the first 48 seconds of the night. Sound by Luong Duc Hung, with visuals by Nguyen Gia Toan Phu Nghia.</p>
+<div class="player"><button id="listen" class="primary"><svg aria-hidden="true"><use href="#play"/></svg><span>Play audio</span></button><output id="elapsed">00:00</output><input type="range" id="seek" aria-label="Seek through Lull" min="0" max="48" step=".1" value="0"><span>00:48</span></div>
+<div class="actions"><button class="quiet" data-teaser>Watch the teaser</button><a href="#invitation" class="quiet">Open invitation <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
+</section>
+<section id="invitation" data-name="Invitation" class="right" hidden>
+<p class="eyebrow">INSOMNIA &nbsp; / &nbsp; DMS5</p>
+<h2>You’re invited.</h2>
+<p class="body">Join Ba Miền Bros for a live audiovisual performance inside one student’s sleepless night.</p>
+<dl class="details"><div><dt>Date</dt><dd>TBA</dd></div><div><dt>Start time</dt><dd>TBA</dd></div><div><dt>Venue</dt><dd>TBA</dd></div><div><dt>RSVP</dt><dd>TBA</dd></div></dl>
+<div class="actions"><a class="primary" href="media/invite.png" download="DMS5-Invitation.png" id="download">Save invitation <svg aria-hidden="true"><use href="#save"/></svg></a><a class="quiet" href="#launch">Start again</a></div>
+</section>
 </main>
-</body>
-</html>
+<div id="lightPlay" hidden></div>
+<footer>
+<button id="route" aria-label="Choose a stop" aria-expanded="false" aria-controls="map"><span class="wp">WP </span><b>00</b><span class="bullet">·</span><span id="location">Launch</span><svg aria-hidden="true"><use href="#down"/></svg><span class="progress"><i></i></span></button>
+<button id="next" aria-label="Next stop"><svg aria-hidden="true"><use href="#down"/></svg></button>
+<p id="guide"></p>
+<button id="motion" aria-label="Pause motion" title="Pause motion (P)"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+</footer>
+<dialog id="map" aria-label="Choose a stop"><div><span class="eyebrow">The night</span><button data-close aria-label="Close menu"><svg aria-hidden="true"><use href="#close"/></svg></button></div><nav aria-label="Choose a stop"></nav></dialog>
+<dialog id="film" aria-labelledby="clipTitle">
+<div><p class="eyebrow" id="clipTitle">Lull</p><button data-close aria-label="Close teaser"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+<video controls playsinline preload="none" src="media/lull.mp4" poster="media/lull.jpg" aria-label="Lull teaser, music with no dialogue"></video>
+<p>Flashing images and rapid motion. The teaser runs for 48 seconds.</p>
+</dialog>
+<div id="toast" role="status"></div><div id="readout" class="sr" role="status"></div>
+<noscript>INSOMNIA is a live audiovisual performance by Ba Miền Bros. Please enable JavaScript to explore or <a href="media/invite.png" download>save your invitation</a>.</noscript>
+<script src="word.js"></script>
+<script src="meshes.js"></script>
+<script src="raster.js"></script>
+<script src="sky.js"></script>
+<script src="lasers.js"></script>
+<script src="show.js"></script>
+</body></html>
