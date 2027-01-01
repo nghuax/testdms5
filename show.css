@@ -138,3 +138,28 @@ main[inert],main[inert] section,#object:disabled{pointer-events:none}
 .progress i{transition:none}
 @media(min-width:770px){.home{pointer-events:none}.home .actions,.home .byline a{pointer-events:auto}}
 @media(max-width:769px){#guide{font-size:clamp(13px,3.55vw,17px)}}
+
+/* Model controls follow the same focal point as the team scene. */
+#exhibit{position:fixed;z-index:4;top:82%;left:71.1%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:10px;text-shadow:0 1px 8px #02000b;white-space:nowrap}
+#exhibit div{min-width:clamp(154px,14vw,228px);text-align:center}
+#modelChapter{display:block;font:11px/1.6 'Courier New',monospace;letter-spacing:.11em;color:#c7bddf;text-transform:uppercase}
+#modelName{display:block;font:italic clamp(21px,1.75vw,30px)/1.17 var(--serif)}
+#exhibit button{width:44px;height:44px;display:grid;place-items:center;color:#e7deff;border:1px solid #e5dcff60;border-radius:50%;background:#09051673;transition:background .3s,color .3s}
+#exhibit button:hover,#exhibit button:focus-visible{color:#15111d;background:#eeeaff}
+#modelPrev svg{transform:rotate(180deg)}
+.playing #exhibit{display:none}
+@media(min-width:770px) and (max-width:940px){
+  header{gap:15px}header nav{gap:14px;font-size:15px}
+  .tools{gap:6px;padding-left:10px}
+}
+@media(max-width:1024px) and (max-aspect-ratio:10/9){
+  #exhibit{left:50%;top:43%;gap:14px}
+  #modelName{font-size:21px}
+}
+@media(max-height:600px) and (orientation:landscape){
+  #exhibit{top:77%;left:74%;gap:2px}
+  #exhibit button{width:36px;height:36px}
+  #exhibit div{min-width:130px}
+  #modelName{font-size:17px}#modelChapter{font-size:10px}
+  body:has(#exhibit:not([hidden])) #guide{visibility:hidden}
+}

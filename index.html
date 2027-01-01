@@ -7,7 +7,7 @@
 <meta name="description" content="You’re invited to INSOMNIA, a live audiovisual performance by Ba Miền Bros at RMIT University Vietnam. Follow a student through five chapters of a sleepless night.">
 <title>INSOMNIA — DMS5, Ba Miền Bros</title>
 <link rel="icon" type="image/svg+xml" href="media/mark.svg">
-<link rel="stylesheet" href="show.css?v=flight-2">
+<link rel="stylesheet" href="show.css?v=night-1">
 <link rel="stylesheet" href="lasers.css">
 </head>
 <body>
@@ -31,7 +31,7 @@
 <canvas id="space" aria-hidden="true"></canvas>
 <header>
 <a href="#launch" class="brand" aria-label="DMS5 home"><img src="media/mark.svg" alt="">DMS5</a>
-<nav aria-label="Main"><a href="#show">The show</a><a href="#lull">Chapters</a><a href="#gallery">Gallery</a><a href="#invitation">Invitation</a></nav>
+<nav aria-label="Main"><a href="#show">The show</a><a href="#lull">Chapters</a><a href="#crew">Models</a><a href="#gallery">Gallery</a><a href="#invitation">Invitation</a></nav>
 <div class="tools">
 <button id="lasers" aria-label="Lasers" title="Lasers (L)" aria-pressed="false"><svg aria-hidden="true"><use href="#target"/></svg><span>Lasers</span></button>
 <button id="sound" title="Sound on or off (M)" aria-label="Sound on or off" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ear"/><path class="mute" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
@@ -52,7 +52,7 @@
 <h2>Still awake?</h2>
 <p class="body">A student counts sheep. A phone lights up. By the time the alarm rings, sleep still hasn’t come.</p>
 <p class="body">In <em>INSOMNIA</em>, volunteers on stage use everyday objects to change the projections and sound in real time. Follow them through five chapters of one sleepless night.</p>
-<div class="actions"><a href="#lull" class="primary">Explore the chapters <svg aria-hidden="true"><use href="#arr"/></svg></a><a class="quiet" href="#crew">Meet the team</a></div>
+<div class="actions"><a href="#lull" class="primary">Explore the chapters <svg aria-hidden="true"><use href="#arr"/></svg></a><a class="quiet" href="#crew">Team &amp; models</a></div>
 </section>
 <section id="lull" data-name="Lull" class="chapter right" hidden>
 <p class="eyebrow">Chapter 01 &nbsp; / &nbsp; 05</p>
@@ -89,7 +89,7 @@
 <p class="body">Morning light spills across the bed. The student has heard every tick of the clock. Tonight the counting starts again.</p>
 <div class="actions"><button class="primary interact">Rewind the clock <svg aria-hidden="true"><use href="#spark"/></svg></button><a href="#crew" class="quiet">Meet the team <svg aria-hidden="true"><use href="#arr"/></svg></a></div>
 </section>
-<section id="crew" data-name="The team" hidden>
+<section id="crew" data-name="Team &amp; models" hidden>
 <p class="eyebrow">Digital Media Studio 5 &nbsp; / &nbsp; RMIT Vietnam</p>
 <h2>Ba Miền Bros</h2>
 <dl>
@@ -120,6 +120,14 @@
 <div class="actions"><a class="primary" href="media/invite.png" download="DMS5-Invitation.png" id="download">Save invitation <svg aria-hidden="true"><use href="#save"/></svg></a><a class="quiet" href="#launch">Start again</a></div>
 </section>
 </main>
+<div id="exhibit" role="group" aria-label="Models from the show" hidden>
+  <button id="modelPrev" aria-label="Previous model"><svg aria-hidden="true"><use href="#arr"/></svg></button>
+  <div aria-live="polite" aria-atomic="true">
+    <span id="modelChapter"></span>
+    <span id="modelName"></span>
+  </div>
+  <button id="modelNext" aria-label="Next model"><svg aria-hidden="true"><use href="#arr"/></svg></button>
+</div>
 <div id="lightPlay" hidden></div>
 <footer>
 <button id="route" aria-label="Choose a stop" aria-expanded="false" aria-controls="map"><span class="wp">WP </span><b>00</b><span class="bullet">·</span><span id="location">Launch</span><svg aria-hidden="true"><use href="#down"/></svg><span class="progress"><i></i></span></button>
@@ -137,8 +145,9 @@
 <noscript>INSOMNIA is a live audiovisual performance by Ba Miền Bros. Please enable JavaScript to explore or <a href="media/invite.png" download>save your invitation</a>.</noscript>
 <script src="word.js"></script>
 <script src="meshes.js"></script>
-<script src="raster.js?v=flight-1"></script>
-<script src="sky.js?v=flight-1"></script>
+<script defer src="cast.js"></script>
+<script src="raster.js?v=night-1"></script>
+<script src="sky.js?v=night-1"></script>
 <script src="lasers.js"></script>
-<script src="show.js?v=flight-1"></script>
+<script src="show.js?v=night-1"></script>
 </body></html>

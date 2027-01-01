@@ -57,7 +57,11 @@
     return new Type(bytes.buffer);
   }
   function prepare(key,obj){
-    const p=decode(obj.p,Float32Array),n=decode(obj.n,Float32Array),idx=decode(obj.i,Uint16Array);
+    // The team exports use signed, normalized coordinates. Decode each only
+    // when it first comes into view, then share it across the whole route.
+    const p=obj.q?Float32Array.from(decode(obj.p,Int16Array),v=>v/32767):decode(obj.p,Float32Array);
+    const n=obj.q?Float32Array.from(decode(obj.n,Int8Array),v=>v/127):decode(obj.n,Float32Array);
+    const idx=decode(obj.i,Uint16Array);
     const xyz=new Float32Array(p.length),norm=new Float32Array(p.length);
     const mat=new Uint8Array(idx.length/3);
     // The keeper's glowing eye meshes and outer body share one OBJ material.

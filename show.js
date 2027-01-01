@@ -15,11 +15,11 @@ const hint=[
 'Scroll to fly · Drag the sky to look around.',
 'Drag the sleeper to turn the dream.',
 'How many sheep before you drift off?',
-'Tap the phone. One more notification.',
-'Tap the hand to feel the pulse.',
+'Tap Phone Man for a notification.',
+'Tap the heart to feel the pulse.',
 'Tap the TV to break the signal.',
 'Turn back the clock.',
-'Give the Dream Keeper a spin.',
+'Drag to rotate · Tap for the next model.',
 'Choose a frame to watch from there.',
 'Play the audio to wake the rings.',
 'Tap the dark centre to start again.'
@@ -30,6 +30,41 @@ let w=0,h=0,index=-1,pos=0,t=0,previous=0,started=performance.now(),flight=null,
 let sheep=0,pulse=0,secret=0,turn=0,px=0,py=0,drag=null,cut=0,notifyTimer,dirty=true;
 let energy=0,bins=null,audioCtx=null,analyser=null,kw='',channel=0,call=0,beats=0;
 const pointer={x:0,y:0,active:false};
+// Browse the production meshes by chapter. The initial eight are available
+// immediately while the compact exports for chapters 2–5 load separately.
+const exhibits=[
+  ['phoneman','Phone Man',3],['brain','Brain Glow',3],['facepalm','Facepalm',3],['phone','Phone',3],
+  ['heart','Heart',4],['can','Energy Drink',4],['hand','Hand',4],
+  ['cart','Bánh Mì Cart',5],['signal','Traffic Light',5],['cctv','Security Camera',5],['tv','Television',5],
+  ['runner','Runner',6],['paradox','Stair Paradox',6],['paperMoon','Paper Moon',6],['pool','Levitating Pool',6],
+  ['chair','Plastic Chair',6],['bedOrbit','Bed Orbit',6],['clock','Alarm Clock',6],
+  ['spaceman','Dream Keeper',2],['sheep','Sheep',2],['dreamer','Dreamer',2],['bed','Bed',2]
+];
+const exhibit=$('#exhibit');
+let collection=[],piece=0,entrance=0;
+function refreshCollection(){
+  collection=exhibits.filter(([key])=>DMS_MESH[key]);
+  if(!collection.length)collection=[['spaceman','Dream Keeper',2]];
+  piece=0;dirty=true;
+  caption();
+}
+function caption(){
+  const [,title,chapter]=collection[piece];
+  $('#modelName').textContent=title;
+  $('#modelChapter').textContent=names[chapter]+' · '+pad(piece+1)+' / '+pad(collection.length);
+  if(index===7){
+    target.title=title+' · Drag to rotate';
+    target.setAttribute('aria-label',title+'. Show next model');
+  }
+}
+function changeModel(direction){
+  piece=(piece+direction+collection.length)%collection.length;
+  entrance=paused?0:direction;turn=pulse=0;dirty=true;caption();
+}
+$('#modelPrev').onclick=()=>changeModel(-1);
+$('#modelNext').onclick=()=>changeModel(1);
+refreshCollection();
+document.addEventListener('DOMContentLoaded',refreshCollection,{once:true});
 const frameImages=all('.cuts img');
 function announce(text,duration=2200){
   const box=$('#toast');box.textContent=text;box.classList.add('on');
@@ -85,7 +120,7 @@ function pauseToggle(value){
   motion.innerHTML=quickIcon(paused?'play':'pause');
   motion.setAttribute('aria-label',paused?'Resume motion':'Pause motion');
   motion.title=(paused?'Resume':'Pause')+' motion (P)';
-  if(paused){flight=null;pos=index;speed=0;free=null;scrub=null;lookX=lookY=0;updateCopy()}
+  if(paused){flight=null;pos=index;speed=0;free=null;scrub=null;lookX=lookY=entrance=0;updateCopy()}
   background();
 }
 motion.onclick=()=>pauseToggle(!paused);
@@ -162,6 +197,8 @@ function updateCopy(){
   main.style.opacity=String(alpha);
   main.style.transform=Math.abs(dx)<.0001?'none':'perspective(1150px) translate3d('+(dx*shift*9)+'vw,'+(dx*5)+'vh,'+(dx*526)+'px) rotateY('+(-dx*shift*21)+'deg)';
   main.inert=shown!==index||alpha<.48;
+  exhibit.hidden=shown!==7||index!==7||alpha<.05;
+  if(!exhibit.hidden){exhibit.style.opacity=String(alpha);exhibit.inert=main.inert}
   target.disabled=!drag&&(!!flight&&Math.abs(dist)>.12||scrub!==null);
   bar.style.width=(pos+1)*100/pages.length+'%';
   if(focusOnArrival&&shown===index&&alpha>.65){pages[index].focus({preventScroll:true});focusOnArrival=false}
@@ -207,6 +244,7 @@ function go(n,write=true,focus=false,fast=false) {
   $('#next').setAttribute('aria-label',n===10?'Back to launch':'Next stop, '+names[n+1]);
   $('#next').style.transform=n===10?'rotate(180deg)':'';
   target.title=labels[n];target.setAttribute('aria-label',labels[n]);
+  if(n===7)caption();
   document.title='INSOMNIA — '+names[n]+' · DMS5';
 
 }
@@ -230,7 +268,7 @@ function interact(){
     case 4:beats=(beats+1)%5;announce(['Back to a whisper','A little faster','The room starts to shake','The walls are pulsing','Too loud to sleep'][beats]);break;
     case 5:channel=channel%6+1;announce('Channel '+pad(channel)+' · '+all('.cuts span')[channel-1].textContent);break;
     case 6:announce('One more minute.');break;
-    case 7:announce('Dream Keeper · Lull');break;
+    case 7:changeModel(1);break;
     case 8:clip(cut);break;
     case 9:sound();break;
     case 10:go(0);break;
@@ -397,6 +435,7 @@ function frame(now){
   if(paused&&!dirty&&!play)return;
   if(!paused){
     t+=delta;
+    entrance=Math.sign(entrance)*Math.max(0,Math.abs(entrance)-delta*2.35);
     pulse=Math.max(0,pulse-delta*.86);secret=Math.max(0,secret-delta*.21);
     const a=1-Math.exp(-delta*4.6);
     px+=((pointer.active?2*pointer.x/w-1:0)-px)*a;
@@ -420,7 +459,7 @@ function frame(now){
   updateCopy();
   const bg=atmosphere.readyState>=2&&atmosphere.videoWidth?atmosphere:poster;
   const obj=stage.draw(c,{w,h,t,bg,pos,px,py,lookX,lookY,speed,index,paused,fire:pulse,wheel:sheep,pointer,game:play,turn,level:energy,
-    intro:paused?1:clamp((now-started)/940),secret,still:frameImages[cut],bins,channel,beats,call,screen:frameImages[channel-1]});
+    exhibitKey:collection[piece][0],entrance,intro:paused?1:clamp((now-started)/940),secret,still:frameImages[cut],bins,channel,beats,call,screen:frameImages[channel-1]});
   if(play)laser.tick(now,obj.guide.x,obj.guide.y,paused);
   if(!play&&!drag){
     target.style.left=Math.round(obj.x)+'px';target.style.top=Math.round(obj.y)+'px';

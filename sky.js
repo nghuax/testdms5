@@ -6,6 +6,16 @@ window.makeNight=function(makeCanvas,render) {
   let seed=391;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const colors=[[183,158,255],[175,156,244],[205,161,248],[127,204,255],[250,143,201],[155,156,252],[255,197,153],[199,161,242],[163,176,253],[119,208,247],[201,170,255]];
   const models=['','dreamer','sheep','phone','hand','tv','clock','spaceman','','bed',''];
+  // These are the crew's original pieces. Each stop has a foreground pass
+  // and a second, deeper prop that the camera meets on the next bend.
+  const edges=['runner','bedOrbit','facepalm',null,null,null,'chair',null,'cctv','pool','paradox'];
+  const bends=['paperMoon','sheep','phone','can','cctv','runner','bedOrbit','cart','chair','clock'];
+  const satellites={
+    3:['phone','brain'],
+    4:['can','hand'],
+    5:['cart','signal','cctv'],
+    6:['runner','paperMoon']
+  };
   const words=DMS_LETTERS.map(path=>new Path2D(path));
   const rgba=(a,b)=>'rgba('+a.join(',')+','+min(1,max(0,b))+')';
   const pearl=[254,250,255],ice=[144,181,255],lilac=[191,148,255];
@@ -23,7 +33,7 @@ window.makeNight=function(makeCanvas,render) {
   function brand(c,x,y,width,t,tilt,amount=1){
     c.save();c.translate(x,y);c.rotate(tilt);c.scale(width/792,width/792);c.transform(1,0,-.19,1,0,0);c.translate(-396,-58);
     const s=c.createLinearGradient(0,-3,0,120);
-    [[0,'#eff8ff'],[.09,'#ffffff'],[.29,'#e2daf9'],[.47,'#c4b8ea'],[.55,'#a69dce'],[.57,'#e6dcff'],[.69,'#fdfdff'],[.93,'#e6e4ff'],[1,'#9e90be']].forEach(([p,col])=>s.addColorStop(p,col));
+    [[0,'#e8ecff'],[.09,'#f8f7ff'],[.29,'#c9bfe7'],[.47,'#9a90bd'],[.55,'#776d9c'],[.57,'#c3b9eb'],[.69,'#eeebff'],[.93,'#d1cde9'],[1,'#897aaa']].forEach(([p,col])=>s.addColorStop(p,col));
     const sweep=(t*.18%1)*1450-300;
     const g=c.createLinearGradient(sweep,0,sweep+210,107);
     g.addColorStop(0,'#ffffff00');g.addColorStop(.51,'#ffffffa0');g.addColorStop(.52,'#ffffffde');g.addColorStop(1,'#ffffff00');
@@ -124,6 +134,8 @@ window.makeNight=function(makeCanvas,render) {
     const {w,h,t,bg,pos=0,px=0,py=0,fire=0,wheel=0,intro=1,pointer={active:false},level=0,
       game=false,secret=0,turn=0,lookX=0,lookY=0,speed=0}=state;
     const mobile=w<=1024&&h>=w*.9,dim=min(w,h),i=Math.round(pos);
+    const fullCast=!!window.DMS_MESH?.phoneman;
+    const subject=j=>j===7?(state.exhibitKey||'spaceman'):fullCast&&j===3?'phoneman':fullCast&&j===4?'heart':models[j];
     const step=Math.floor(pos),frac=pos-step,mix=smooth(frac),motion=sin(frac*PI);
     const xF=.5,yF=mobile?.292:.5;
     const focal=mobile?min(w*1.28,h*.76):min(w*.89,h*1.06);
@@ -186,21 +198,21 @@ window.makeNight=function(makeCanvas,render) {
         yaw:rx+yaw,pitch:ry-pitch,roll:rz-roll,color,alpha:sat(alpha),screen});
     }
     c.save();
-    c.fillStyle='#060511';c.fillRect(0,0,w,h);
+    c.fillStyle='#03020a';c.fillRect(0,0,w,h);
     if(bg&&(bg.videoWidth||bg.naturalWidth||bg.width)){
       const bw=bg.videoWidth||bg.naturalWidth||bg.width,bh=bg.videoHeight||bg.naturalHeight||bg.height;
       const rotate=.045*sin(pos*.81+t*.06)+roll*.45;
       c.save();c.translate(w*(.5-.076*yaw-.028*sin(pos*.94)),h*(.5-.095*pitch-.033*cos(pos*1.26)));
       c.rotate((w>h?-PI/2:0)+rotate);
       const s=(w>h?max(w/bh,h/bw):max(w/bw,h/bh))*(1.23+abs(rotate)*1.32+.039*sin(.19*t));
-      c.globalAlpha=game?.34:.68;c.drawImage(bg,-bw*s*.5,-bh*s*.5,bw*s,bh*s);c.restore();
+      c.globalAlpha=game?.28:.46;c.drawImage(bg,-bw*s*.5,-bh*s*.5,bw*s,bh*s);c.restore();
     }
     const shade=c.createLinearGradient(0,0,0,h);
-    shade.addColorStop(0,'#070615d2');shade.addColorStop(.24,'#100a282b');shade.addColorStop(.53,'#10082646');
-    shade.addColorStop(.84,'#09071c70');shade.addColorStop(1,'#060513ed');c.fillStyle=shade;c.fillRect(0,0,w,h);
+    shade.addColorStop(0,'#030211dd');shade.addColorStop(.24,'#08051840');shade.addColorStop(.53,'#09051b54');
+    shade.addColorStop(.84,'#04031592');shade.addColorStop(1,'#03020af0');c.fillStyle=shade;c.fillRect(0,0,w,h);
     const horizon=project(rail(pos+1.1));
-    fade(c,horizon.sx,horizon.sy,dim*.66,[6,4,19],.87);
-    fade(c,horizon.sx,horizon.sy,dim*.29,col,.185);
+    fade(c,horizon.sx,horizon.sy,dim*.66,[4,3,14],.87);
+    fade(c,horizon.sx,horizon.sy,dim*.29,col,.125);
     // Silvery hoops stationed along the flight path. Every arc is projected
     // from 3D, with near-plane clipping and depth-dependent haze.
     function arc(center,rx,ry,start,len,twist,depth,rot,stroke,lw,steps=64,wobble=0){
@@ -293,14 +305,15 @@ window.makeNight=function(makeCanvas,render) {
       for(let j=min(10,step+4);j>=max(0,step-1);j--){
         const C=anchors[j],P=project(C);
         if(P.z<.36||P.z>41)continue;
-        const hot=1-smooth(abs(pos-j)*1.19),a=depthOpacity(P.z),ink=tone(j);
+        const hot=1-smooth(abs(pos-j)*1.19),ink=tone(j);
+        const a=depthOpacity(P.z)*(j===8?1-.86*smooth(1-abs(pos-7)*1.3):1);
         const distance=P.z,rel=P.f*focus/focal;
         const act=state.index===undefined?i===j:state.index===j;
         const pulse=act?fire:0,rotate=act?turn:0;
         const frameR=art*focus/focal,xc=P.sx,yc=P.sy;
         const unit=frameR*P.f;
         if(!visible(P,1.25*unit))continue;
-        if(a>.12)fade(c,xc,yc,min(1.05*dim,unit*.84),ink,a*(.14+level*.08));
+        if(a>.12)fade(c,xc,yc,min(1.05*dim,unit*.84),ink,a*(.096+level*.06));
         if(j===0){
           if(!visible(P,width*rel*.68))continue;
           c.save();c.globalAlpha=a;
@@ -351,30 +364,37 @@ window.makeNight=function(makeCanvas,render) {
             c.strokeStyle='#f8f4ffab';c.lineWidth=1;c.strokeRect(-unit*.525,-unit*.295,unit*1.05,unit*.59);c.restore();
           }
         }else{
-          const ang=j===6?-.136-.065*t-TAU*pulse:.135*sin(t*.6+j)+(j===4?-.25:0);
-          const rot=.338*sin(t*.64+j*.31)+px*.15+rotate+(j===6?0:pulse*TAU);
-          const beat=j===4&&state.beats?.066*pow(.5+.5*cos(t*(6+state.beats*1.7)),5):0;
-          const radius=frameR*(.38+.032*level+.037*pulse+beat);
+          const key=subject(j);
+          const enter=j===7?(state.entrance||0):0;
+          const slip=enter*abs(enter);
+          const ang=j===6?-.136-.065*t-TAU*pulse:.126*sin(t*.6+j)+(j===4?-.17:0);
+          const rot=.31*sin(t*.64+j*.31)+px*.15+rotate+slip*1.18+(j===6||j===4?0:pulse*TAU);
+          const beat=j===4?.041*pow(.5+.5*cos(t*(5.5+(state.beats||0)*1.85)),6):0;
+          const fit=j===7?(mobile?.76:h<600?.79:.926)*(key==='cctv'?1.17:1):j===3?1.06:j===4?.91:1;
+          const radius=frameR*(.38+.032*level+.037*pulse+beat)*fit;
           const screen=j===5?channelFrame(state.screen):null;
           const tilt=.14*cos(t*.75)+py*.092;
-          sculpture(models[j],P,radius,rot,tilt,ang,ink,a,screen);
-          // Space Boi and the other props are instances of original project
-          // meshes, lit independently at different distances on each orbit.
-          if(j===2||j===3||j===5||j===6||j===4&&pulse>.02){
-            const copies=j===2?min(12,4+wheel):j===3?4:3;
-            const mode=j===2?1:j===4?pulse:.75;
-            if(distance<24){
-              for(let n=0;n<copies;n++){
-                const angle=TAU*n/copies+t*(j===6?-.31:.298)+j;
-                const xx=r*cos(angle),yy=r*sin(angle)*cos(spin);
-                const q=project(offset(C,xx*cos(phase)-yy*sin(phase),xx*sin(phase)+yy*cos(phase),r*sin(angle)*sin(spin)));
-                const aa=sat((q.z-.65)/1.25)*a*mode*(.55+.38*hot);
-                const isSmall=j!==2?.169:.215;
-                sculpture(models[j],q,radius*isSmall,angle+rot,-.12*cos(angle),sin(angle)*.38,ink,aa,screen);
-              }
+          const center=enter?project(offset(C,slip*.4*frameR,0,abs(slip)*3.4)):P;
+          sculpture(key,center,radius,rot,tilt,ang,ink,a*(1-abs(slip)),screen);
+          // Keep the props clear of the centre while moving from behind the
+          // subject to the near side of its orbit. Sheep still follow the count.
+          if(j>=2&&j<=6&&distance<19){
+            const flock=j===2,others=satellites[j];
+            const copies=flock?min(12,4+wheel):others.length;
+            const reach=r*(flock?1:j>=5?.89:.8);
+            const slant=flock?spin:.44+.095*sin(t*.45+j);
+            for(let n=0;n<copies;n++){
+              const prop=flock||!fullCast?models[j]:others[n];
+              const angle=TAU*n/copies+t*(j===6?-.26:flock?.298:.213)+j+(j===6?-pulse*TAU:0);
+              const xx=reach*cos(angle),yy=reach*sin(angle)*cos(slant);
+              const q=project(offset(C,xx*cos(phase)-yy*sin(phase),xx*sin(phase)+yy*cos(phase),reach*sin(angle)*sin(slant)));
+              const aa=sat((q.z-.65)/1.25)*a*(.46+.46*hot)*smooth((19-distance)/7);
+              const size=flock?.215:prop==='runner'||prop==='paperMoon'||prop==='cctv'?.35:prop==='cart'||prop==='can'?.32:.259;
+              const orbitYaw=flock?angle+rot:.45*cos(angle+t*.32)+rotate*.28;
+              sculpture(prop,q,radius*size,orbitYaw,-.12*cos(angle),sin(angle)*.35,ink,aa);
             }
           }
-          if(j===3&&state.call&&distance<17)tag={x:xc+.185*unit,y:yc-.265*unit,r:.049*unit,a};
+          if(j===3&&state.call&&distance<17)tag={x:xc+(fullCast?.083:.185)*unit,y:yc-(fullCast?.337:.265)*unit,r:.046*unit,a};
           if(j===5&&pulse>.1){
             const d=radius*pulse*.14;
             for(let side of [-1,1])sculpture('tv',project(offset(C,side*d,0,.19)),radius,rot,tilt,ang,side===1?ice:lilac,.21*pulse*a,screen);
@@ -393,17 +413,19 @@ window.makeNight=function(makeCanvas,render) {
       // grows continuously on approach, before they leave the field of view.
       for(let j=max(0,step);j<=min(10,step+2);j++){
         const root=path[j],dir=left(j)?-1:1,ink=tone(j);
-        const obj=j===0?'sheep':models[j]||'clock';
+        const obj=fullCast?edges[j]:models[j]||'sheep';
         const near=mobile?3.33:3.7;
-        const x=dir*(j===0?-.416:.453);
+        const x=dir*(j===0?-.398:mobile?.413:.416);
         const y=mobile?-.078:j===0?-.164:.307;
         const p=project(offset(root,near*W*x+.104*sin(t*.47+j),near*H*y+.115*cos(t*.58+j),near+.15*cos(t*.51)));
         const alpha=smooth((p.z-.54)/1.48)*.82*smooth((13-p.z)/8.5);
-        sculpture(obj,p,dim*near/focal*(mobile?.056:j===0?.054:.075),.58*sin(t*.6+j)+.39,-.26,.47*cos(t*.5+j),ink,alpha);
+        const scale=mobile?.079:j===0?.092:j===10?.122:.097;
+        if(obj&&j!==7)sculpture(obj,p,dim*near/focal*scale,.39*sin(t*.6+j)-.1,-.12,.31*cos(t*.5+j),ink,alpha);
+        if(j===10)continue;
         // A second passing group gives the middle of each flight real scale.
         const Q=rail(j+.53),q=project(offset(Q,dir*(mobile?-.98:-2.22),.77*sin(1.8*j+t*.32),1.81+.14*cos(t*.83)));
-        const a=smooth((q.z-.78)/1.52)*smooth((11-q.z)/6.5);
-        sculpture(j%2?'phone':'sheep',q,.326,t*.4+j,.41*cos(j+t),sin(j+t*.7)*.61,ink,a*.83);
+        const a=smooth((q.z-.78)/1.52)*smooth((11-q.z)/6.5)*smooth((pos-j+.025)/.32);
+        sculpture(fullCast?bends[j]:j%2?'phone':'sheep',q,.48,.63*sin(t*.4+j),.36*cos(j+t),sin(j+t*.7)*.61,ink,a*.83);
       }
     }
     // The guide flies ahead through each bend and slows as you arrive.
@@ -411,14 +433,14 @@ window.makeNight=function(makeCanvas,render) {
       if(j===0)return [.746+.04*cos(.72*t),mobile?.423+.018*sin(t):.626+.049*sin(t*.74),1];
       const side=left(j)?-1:1;
       return [mobile?.791+.052*sin(t*.5+j):.5+side*(.311+.058*sin(.54*t+j)),
-        mobile?.409+.018*cos(t*.67+j):.736+.079*cos(t*.66+j),.55];
+        mobile?.409+.018*cos(t*.67+j):.736+.079*cos(t*.66+j),j>=3&&j<=6?.375:.55];
     }
     const A=guidePose(step),B=guidePose(min(10,step+1));
     const gx=lerp(lerp(A[0],B[0],mix),.51+bank*.055,motion*.73);
     const gy=lerp(lerp(A[1],B[1],mix),mobile?.305:.49,motion*.77);
     const guide=game?{x:w*.5+px*dim*.125,y:h*.64+py*dim*.11}:
       {x:w*gx-dim*.11*orbitX,y:h*gy-dim*.103*orbitY};
-    const gs=game?min(126,dim*.21):min(w*(mobile?.219:.142),h*.226)*lerp(A[2],B[2],mix)*(1-.39*motion);
+    const gs=game?min(126,dim*.21):min(w*(mobile?.219:.142),h*.226)*lerp(A[2],B[2],mix)*(1-.39*motion)*smooth(abs(pos-7)*1.5);
     const gz=game?3.88:3.62+3.98*motion;
     const g=point((guide.x-w*.5)*gz/focal,(guide.y-h*.5)*gz/focal,gz);g.sx=guide.x;g.sy=guide.y;g.f=focal/gz;
     sculpture('sheep',g,gs*.415/g.f,.286+.21*sin(t*.91)+px*.19+(i===0?turn:0)+motion*.97,
@@ -433,7 +455,7 @@ window.makeNight=function(makeCanvas,render) {
       }
     }
     trails(c,w,h,t,guide,pointer,motion);
-    fade(c,guide.x,guide.y,gs*.82,col,.29+.16*fire);
+    if(gs>1)fade(c,guide.x,guide.y,gs*.82,col,.21+.14*fire);
     render.scene(c,w,h,focal,items);
     for(const paint of foreground)paint();
     if(tag){
@@ -442,7 +464,9 @@ window.makeNight=function(makeCanvas,render) {
       c.fillStyle='#351346';c.font='bold '+tag.r*.94+'px Arial';c.textAlign='center';c.textBaseline='middle';
       c.fillText(state.call>99?'99+':String(state.call),0,1);c.restore();
     }
-    twinkle(c,guide.x-gs*.16,guide.y-gs*.31,gs*.064,.9);
+    if(gs>1)twinkle(c,guide.x-gs*.16,guide.y-gs*.31,gs*.064,.9);
+    // Keep the controls and type crisp above the darker printed image.
+    c.fillStyle='rgba(3,2,12,.068)';c.fillRect(0,0,w,h);
     // Keep editorial copy legible when props fly close to the screen.
     if(!game){
       const shade=1-smooth(abs(pos-i)*2.66);
