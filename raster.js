@@ -378,8 +378,8 @@
       return batch;
     }
     const matrix=new Float32Array(9);
-    return function paint(w,h,focal,near,visible){
-      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+    return function paint(w,h,focal,near,visible,width=gl.drawingBufferWidth,height=gl.drawingBufferHeight){
+      gl.viewport(0,gl.drawingBufferHeight-height,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(u.lens,2*focal/w,2*focal/h);
       gl.uniform1f(u.nearClip,near);
@@ -521,6 +521,46 @@
       });
       surface.addEventListener('webglcontextrestored',()=>{lost=false});
     }
+    // Two small reusable canvases keep the blur off the full-size stage.
+    // Extract the bright RGB edges, then spread them into a core and a halo.
+    let highlights,glow;
+    function bloom(ctx,source,sw,sh,x,y,w,h,shake){
+      const scale=Math.min(.25,512/Math.max(w,h)),pad=28;
+      const width=Math.ceil(w*scale),height=Math.ceil(h*scale);
+      const W=width+2*pad,H=height+2*pad;
+      if(!highlights||highlights.canvas.width<W||highlights.canvas.height<H){
+        const a=Math.ceil(W/64)*64,b=Math.ceil(H/64)*64;
+        highlights=makeCanvas(a,b).getContext('2d');
+        glow=makeCanvas(a,b).getContext('2d');
+      }
+      highlights.clearRect(0,0,highlights.canvas.width,highlights.canvas.height);
+      highlights.filter='contrast(165%) saturate(140%)';
+      highlights.drawImage(source,0,0,sw,sh,pad,pad,width,height);
+      glow.clearRect(0,0,glow.canvas.width,glow.canvas.height);
+      glow.globalCompositeOperation='lighter';
+      const blur=Math.min(8,Math.max(1.8,shake.size*scale*.15));
+      if('filter' in glow){
+        glow.filter='blur('+blur+'px)';
+        glow.globalAlpha=.86;
+        glow.drawImage(highlights.canvas,0,0,W,H,0,0,W,H);
+        glow.filter='blur('+Math.max(.72,blur*.24)+'px)';
+        glow.globalAlpha=.42;
+        glow.drawImage(highlights.canvas,0,0,W,H,0,0,W,H);
+      }else{
+        // Browsers without canvas filters diffuse the light with bilinear upscaling.
+        const a=Math.ceil(W/(2*blur)),b=Math.ceil(H/(2*blur));
+        glow.drawImage(highlights.canvas,0,0,W,H,0,0,a,b);
+        highlights.clearRect(0,0,W,H);
+        highlights.drawImage(glow.canvas,0,0,a,b,0,0,W,H);
+        glow.clearRect(0,0,W,H);
+        glow.drawImage(highlights.canvas,0,0,W,H,0,0,W,H);
+      }
+      ctx.save();
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha*=shake.bloom;
+      ctx.drawImage(glow.canvas,0,0,W,H,x-pad*w/width,y-pad*h/height,W*w/width,H*h/height);
+      ctx.restore();
+    }
     let focus=null,entered=0,lastHit=0;
     function hoverModel(visible,w,h,focal,near,hover){
       if(!hover){focus=null;return}
@@ -536,13 +576,18 @@
       }
       // A sharp first beat settles into a smaller, irregular 24 Hz tremor.
       const age=t-entered,tick=Math.floor(age*24),{radius,z}=entry.item;
-      const strength=Math.min(1,.23+radius*focal/z/210)*(1+.65*exp(-age*12))*sq(1-(t-lastHit)/.12);
+      const size=radius*focal/z,release=sq(1-(t-lastHit)/.12);
+      const strength=Math.min(1,.23+size/210)*(1+.65*exp(-age*12))*release;
+      // Brief peaks ride on a dim afterglow and follow the same exit as the shake.
+      const pulse=Math.pow(.5+.5*Math.cos(age*2*Math.PI*2.9),4);
       entry.shake={
+        size,bloom:release*(.16+.64*pulse+.09*exp(-age*10)),
         x:strength*(2.7*Math.sin(2.41*tick+1)+1.2*Math.sin(5.12*tick)),
         y:strength*1.95*Math.cos(3.57*tick),
         dx:strength*(7.3+2.3*Math.cos(1.72*tick)),
         dy:strength*2.65*Math.sin(2.14*tick+.45)
       };
+      return entry;
     }
     render.scene=function(ctx,w,h,focal,items,hover=null){
       if(!(w>0&&h>0&&focal>0)||!items.length)return;
@@ -561,7 +606,7 @@
       }
       if(!visible.length)return;
       visible.sort((a,b)=>b.item.z-a.item.z);
-      hoverModel(visible,w,h,focal,near,hover);
+      const hovered=hoverModel(visible,w,h,focal,near,hover);
       try{
         if(!attempted)init();
         if(gl&&!lost&&!gl.isContextLost()){
@@ -573,6 +618,18 @@
           paint(w,h,focal,near,visible);
           if(!gl.isContextLost()){
             ctx.drawImage(surface,0,0,w,h);
+            if(hovered){
+              if(visible.length===1){
+                bloom(ctx,surface,W,H,0,0,w,h,hovered.shake);
+              }else{
+                // Isolate just this instance at low resolution so nearby
+                // objects and other copies of the mesh never emit light.
+                const scale=Math.min(.25,512/Math.max(w,h),ratio);
+                const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
+                paint(w,h,focal,near,[hovered],sw,sh);
+                bloom(ctx,surface,sw,sh,0,0,w,h,hovered.shake);
+              }
+            }
             return;
           }
         }
@@ -591,7 +648,9 @@
         if(shake)splitChannels(target,side,shake);
         target.ctx.putImageData(target.img,0,0);
         ctx.globalAlpha=opacity*(item.alpha??1);
-        ctx.drawImage(target.canvas,ox+(shake?.x||0),oy+(shake?.y||0),side,side);
+        const x=ox+(shake?.x||0),y=oy+(shake?.y||0);
+        ctx.drawImage(target.canvas,x,y,side,side);
+        if(shake)bloom(ctx,target.canvas,size,size,x,y,side,side,shake);
       }
       ctx.restore();
     };

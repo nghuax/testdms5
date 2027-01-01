@@ -388,12 +388,17 @@ function postcard(){
   const card=makeCanvas(space.width,space.height),ctx=card.getContext('2d');
   ctx.drawImage(space,0,0);ctx.scale(space.width/w,space.height/h);laser.snapshot(ctx);
   const m=Math.min(w,h)*.06;
+  const signature=$('#signature'),signed=signature.naturalWidth>0;
+  const logoH=clamp(m*1.72,40,110),logoW=logoH*940/654;
+  const beside=signed&&w>h&&w>=640;
+  const textWidth=w-m*2-(beside?logoW+m*.5:0);
   const f=ctx.createLinearGradient(0,h*.65,0,h);f.addColorStop(0,'#05031600');f.addColorStop(1,'#040318ef');
   ctx.fillStyle=f;ctx.fillRect(0,h*.65,w,h*.35);ctx.fillStyle='#faf6ff';
   ctx.font='italic '+Math.max(22,Math.min(w*.071,h*.066))+'px Georgia, serif';
-  ctx.fillText(laser.isActive()?'Lasers':index===0?'Inside the dream of a sleepless mind.':index===10?'You’re invited.':names[index],m,h-m*1.9,w-m*2);
+  if(signed)ctx.drawImage(signature,beside?w-m-logoW:m,beside?h-m-logoH:m,logoW,logoH);
+  ctx.fillText(laser.isActive()?'Lasers':index===0?'Inside the dream of a sleepless mind.':index===10?'You’re invited.':names[index],m,h-m*1.9,textWidth);
   ctx.fillStyle='#dbd2fa';ctx.font=Math.max(12,m*.33)+'px Arial, sans-serif';
-  ctx.fillText('INSOMNIA   /   DMS5     ·     Ba Miền Bros     /     '+pad(index),m,h-m,w-m*2);
+  ctx.fillText('INSOMNIA   /   DMS5     ·     Ba Miền Bros     /     '+pad(index),m,h-m,textWidth);
   try{
     card.toBlob(blob=>{
       if(!blob){announce('Could not save this view. Try the invitation instead.');return}
