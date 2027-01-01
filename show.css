@@ -144,6 +144,7 @@ main[inert],main[inert] section,#object:disabled{pointer-events:none}
 #exhibit div{min-width:clamp(154px,14vw,228px);text-align:center}
 #modelChapter{display:block;font:11px/1.6 'Courier New',monospace;letter-spacing:.11em;color:#c7bddf;text-transform:uppercase}
 #modelName{display:block;font:italic clamp(21px,1.75vw,30px)/1.17 var(--serif)}
+#crew h2,.byline a,#modelName{font-family:"Times New Roman",Times,serif}
 #exhibit button{width:44px;height:44px;display:grid;place-items:center;color:#e7deff;border:1px solid #e5dcff60;border-radius:50%;background:#09051673;transition:background .3s,color .3s}
 #exhibit button:hover,#exhibit button:focus-visible{color:#15111d;background:#eeeaff}
 #modelPrev svg{transform:rotate(180deg)}
