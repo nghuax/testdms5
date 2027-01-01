@@ -133,6 +133,44 @@
     m[3]=-sz*cx;m[4]=cz*cx;m[5]=sx;
     m[6]=cz*sy+sz*sx*cy;m[7]=sz*sy-cz*sx*cy;m[8]=cx*cy;
   }
+  // Cast a ray through the original pose. Jitter must never move the hit
+  // target out from under the cursor or activate a second copy of a mesh.
+  function pick(visible,rx,ry,near){
+    const rayLength2=1+rx*rx+ry*ry;
+    let closest=Infinity,hit=null;
+    for(const entry of visible){
+      const {item,model}=entry;
+      const {x,y,z,radius,yaw,pitch,roll,alpha=1}=item;
+      if(alpha<.12)continue;
+      const along=(rx*x-ry*y+z)/rayLength2;
+      if(along<=0||sq(rx*along-x)+sq(ry*along+y)+sq(along-z)>sq(radius*model.bound))continue;
+
+      // Inverse rotation puts the ray in local mesh coordinates. Test only
+      // front faces, matching the culling used in both renderers.
+      rotate(matrix,yaw,pitch,roll);
+      const m=matrix,{p,idx}=model;
+      const ox=(-x*m[0]+y*m[1]+z*m[2])/radius,dx=rx*m[0]+ry*m[1]-m[2];
+      const oy=(-x*m[3]+y*m[4]+z*m[5])/radius,dy=rx*m[3]+ry*m[4]-m[5];
+      const oz=(-x*m[6]+y*m[7]+z*m[8])/radius,dz=rx*m[6]+ry*m[7]-m[8];
+      for(let i=0;i<idx.length;i+=3){
+        const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+        const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+        const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+        const px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx;
+        const det=ux*px+uy*py+uz*pz;
+        if(det<=1e-10)continue;
+        const tx=ox-p[a],ty=oy-p[a+1],tz=oz-p[a+2];
+        const u=tx*px+ty*py+tz*pz;
+        if(u<0||u>det)continue;
+        const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux;
+        const v=dx*qx+dy*qy+dz*qz;
+        if(v<0||u+v>det)continue;
+        const depth=radius*(vx*qx+vy*qy+vz*qz)/det;
+        if(depth>near&&depth<closest){closest=depth;hit=entry}
+      }
+    }
+    return hit;
+  }
   function project(model,size,yaw,pitch,roll){
     const {p,n,xyz,norm}=model;
     rotate(matrix,yaw,pitch,roll);
@@ -224,7 +262,7 @@
     attribute float material;
     uniform mat3 rotation;
     uniform vec3 centre;
-    uniform vec2 lens;
+    uniform vec2 lens, pixelShift;
     uniform float radius, nearClip;
     varying vec3 viewNormal;
     varying vec3 toCamera;
@@ -233,7 +271,7 @@
     void main(){
       vec3 eye=centre+rotation*position*radius;
       float depth=-eye.z;
-      gl_Position=vec4(eye.xy*lens,depth-2.0*nearClip,depth);
+      gl_Position=vec4(eye.xy*lens+pixelShift*depth,depth-2.0*nearClip,depth);
       viewNormal=rotation*normal;
       toCamera=-eye;
       glassUV=vec2((position.x+.9492)*181.0,(.3993-position.y)*227.0);
@@ -290,7 +328,7 @@
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     const u={};
-    for(const key of ['lens','nearClip','rotation','centre','radius','opacity','tint','broadcast','studioMap','signalMap']){
+    for(const key of ['lens','pixelShift','nearClip','rotation','centre','radius','opacity','tint','broadcast','studioMap','signalMap']){
       u[key]=gl.getUniformLocation(program,key);
     }
     function texture(unit,height,bytes){
@@ -345,7 +383,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(u.lens,2*focal/w,2*focal/h);
       gl.uniform1f(u.nearClip,near);
-      for(const {item,model} of visible){
+      for(const {item,model,shake} of visible){
         const {x,y,z,radius,yaw,pitch,roll,color=violet,alpha=1,screen}=item;
         const batch=buffers.get(model)||upload(model);
         gl.bindBuffer(gl.ARRAY_BUFFER,batch.vertex);
@@ -364,22 +402,35 @@
           const signal=new Uint8Array(screen.buffer,screen.byteOffset,screen.byteLength);
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,signal);
         }
-        if(alpha<1){
-          // For fades, resolve the nearest surface first so overlapping wool,
-          // eyes and clock parts do not darken through one another.
-          gl.colorMask(false,false,false,false);
+        // Split only the picked instance. Each channel gets its own depth
+        // pass, with green last to leave the central silhouette for occlusion.
+        for(let pass=0;pass<(shake?3:1);pass++){
+          if(shake){
+            const shift=pass===0?1:pass===1?-1:-.38;
+            if(pass)gl.clear(gl.DEPTH_BUFFER_BIT);
+            gl.uniform2f(u.pixelShift,2*(shake.x+shift*shake.dx)/w,-2*(shake.y+shift*shake.dy)/h);
+          }
+          if(alpha<1){
+            // Resolve the nearest surface before blending a fading mesh.
+            gl.colorMask(false,false,false,false);
+            gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_SHORT,0);
+            gl.enable(gl.BLEND);
+          }
+          if(shake)gl.colorMask(pass===0,pass===2,pass===1,true);
+          else if(alpha<1)gl.colorMask(true,true,true,true);
           gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_SHORT,0);
-          gl.colorMask(true,true,true,true);
-          gl.enable(gl.BLEND);
+          if(alpha<1)gl.disable(gl.BLEND);
         }
-        gl.drawElements(gl.TRIANGLES,batch.count,gl.UNSIGNED_SHORT,0);
-        if(alpha<1)gl.disable(gl.BLEND);
+        if(shake){
+          gl.colorMask(true,true,true,true);
+          gl.uniform2f(u.pixelShift,0,0);
+        }
       }
     };
   }
   // CPU fallback for artwork exports and devices without WebGL. It uses the
   // same projection, material atlas and depth test as the full canvas pass.
-  function projectScene(model,item,w,h,focal,near){
+  function projectScene(model,item,w,h,focal,near,margin=0){
     const {x,y,z,radius,yaw,pitch,roll,screen}=item;
     const {p,n,xyz,norm}=model;
     rotate(matrix,yaw,pitch,roll);
@@ -407,7 +458,7 @@
     left=Math.max(left,0);top=Math.max(top,0);
     right=Math.min(right,w);bottom=Math.min(bottom,h);
     if(left>=right||top>=bottom)return;
-    const span=Math.max(right-left,bottom-top);
+    const span=Math.max(right-left,bottom-top)+2*margin;
     const size=span<48?64:span<100?128:span<205?256:span<320?384:span<444?512:576;
     const scale=(size-4)/span;
     const ox=(left+right)*.5-size*.5/scale,oy=(top+bottom)*.5-size*.5/scale;
@@ -416,6 +467,20 @@
       xyz[j+1]=(xyz[j+1]-oy)*scale-.5;
     }
     return {size,ox,oy,side:size/scale};
+  }
+
+  function splitChannels(target,side,shake){
+    const {pixels,size}=target,scale=size/side;
+    const src=target.scratch||(target.scratch=new Uint32Array(pixels.length));
+    src.set(pixels);
+    const dx=Math.round(shake.dx*scale),dy=Math.round(shake.dy*scale);
+    const gx=Math.round(dx*.38),gy=Math.round(dy*.38);
+    for(let y=0,i=0;y<size;y++)for(let x=0;x<size;x++,i++){
+      const r=x<dx?0:src[i-dx-dy*size];
+      const g=x+gx>=size?0:src[i+gx+gy*size];
+      const b=x+dx>=size?0:src[i+dx+dy*size];
+      pixels[i]=(r&255)|(g&0xff00)|(b&0xff0000)|((r|g|b)&0xff000000);
+    }
   }
 
   global.makeSculptures=function(makeCanvas,models){
@@ -456,7 +521,30 @@
       });
       surface.addEventListener('webglcontextrestored',()=>{lost=false});
     }
-    render.scene=function(ctx,w,h,focal,items){
+    let focus=null,entered=0,lastHit=0;
+    function hoverModel(visible,w,h,focal,near,hover){
+      if(!hover){focus=null;return}
+      const {x,y,t}=hover;
+      let entry=pick(visible,(x-w*.5)/focal,(h*.5-y)/focal,near);
+      if(entry){
+        if(focus!==entry.id){focus=entry.id;entered=t}
+        lastHit=t;
+      }else{
+        if(focus===null||t-lastHit>=.12){focus=null;return}
+        entry=visible.find(other=>other.id===focus);
+        if(!entry){focus=null;return}
+      }
+      // A sharp first beat settles into a smaller, irregular 24 Hz tremor.
+      const age=t-entered,tick=Math.floor(age*24),{radius,z}=entry.item;
+      const strength=Math.min(1,.23+radius*focal/z/210)*(1+.65*exp(-age*12))*sq(1-(t-lastHit)/.12);
+      entry.shake={
+        x:strength*(2.7*Math.sin(2.41*tick+1)+1.2*Math.sin(5.12*tick)),
+        y:strength*1.95*Math.cos(3.57*tick),
+        dx:strength*(7.3+2.3*Math.cos(1.72*tick)),
+        dy:strength*2.65*Math.sin(2.14*tick+.45)
+      };
+    }
+    render.scene=function(ctx,w,h,focal,items,hover=null){
       if(!(w>0&&h>0&&focal>0)||!items.length)return;
       const visible=[];
       let near=Infinity;
@@ -468,11 +556,12 @@
         // visible when the camera passes near the edge of a sculpture.
         const model=geometry(key),r=radius*model.bound;
         if(Math.abs(x)>z*fx+r*sx||Math.abs(y)>z*fy+r*sy||radius*focal/z<.6)continue;
-        visible.push({item,model});
+        visible.push({item,model,id:item.id??visible.length});
         near=Math.min(near,.45*Math.max(z-r,.05*radius));
       }
       if(!visible.length)return;
       visible.sort((a,b)=>b.item.z-a.item.z);
+      hoverModel(visible,w,h,focal,near,hover);
       try{
         if(!attempted)init();
         if(gl&&!lost&&!gl.isContextLost()){
@@ -494,14 +583,15 @@
       }
       ctx.save();
       const opacity=ctx.globalAlpha;
-      for(const {item,model} of visible){
-        const rect=projectScene(model,item,w,h,focal,near);
+      for(const {item,model,shake} of visible){
+        const rect=projectScene(model,item,w,h,focal,near,shake?shake.dx+2:0);
         if(!rect)continue;
         const {size,ox,oy,side}=rect,target=targetFor(size);
         draw(model,target,item.color||violet,item.screen,true);
+        if(shake)splitChannels(target,side,shake);
         target.ctx.putImageData(target.img,0,0);
         ctx.globalAlpha=opacity*(item.alpha??1);
-        ctx.drawImage(target.canvas,ox,oy,side,side);
+        ctx.drawImage(target.canvas,ox+(shake?.x||0),oy+(shake?.y||0),side,side);
       }
       ctx.restore();
     };

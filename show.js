@@ -29,7 +29,7 @@ const tint=['#decbff','#cdb6ff','#fec6ff','#a6deff','#ffb4db','#bbbdff','#ffcfac
 let w=0,h=0,index=-1,pos=0,t=0,previous=0,started=performance.now(),flight=null,paused=reduce.matches;
 let sheep=0,pulse=0,secret=0,turn=0,px=0,py=0,drag=null,cut=0,notifyTimer,dirty=true;
 let energy=0,bins=null,audioCtx=null,analyser=null,kw='',channel=0,call=0,beats=0;
-const pointer={x:0,y:0,active:false};
+const pointer={x:0,y:0,active:false,overArt:false};
 // Browse the production meshes by chapter. The initial eight are available
 // immediately while the compact exports for chapters 2–5 load separately.
 const exhibits=[
@@ -294,10 +294,15 @@ target.onpointerup=e=>{
 };
 target.onlostpointercapture=target.onpointercancel=()=>{if(drag){drag=null;settle(0)}};
 target.onclick=e=>{if(!e.detail)interact()};
-addEventListener('pointermove',e=>{
-  if(e.pointerType==='touch'||paused)return;
+function trackPointer(e){
+  if(e.pointerType==='touch'||paused){pointer.active=false;return}
   pointer.active=true;pointer.x=e.clientX;pointer.y=e.clientY;
-});
+  pointer.overArt=e.target===space||e.target===target;
+}
+addEventListener('pointermove',trackPointer);
+addEventListener('pointerover',trackPointer);
+addEventListener('pointercancel',()=>pointer.active=false);
+addEventListener('blur',()=>pointer.active=false);
 document.addEventListener('pointerleave',()=>pointer.active=false);
 let touch=null,acc=0,lastWheel=0;
 const locked=()=>laser.isActive()||map.open||film.open;
@@ -458,7 +463,9 @@ function frame(now){
   }
   updateCopy();
   const bg=atmosphere.readyState>=2&&atmosphere.videoWidth?atmosphere:poster;
-  const obj=stage.draw(c,{w,h,t,bg,pos,px,py,lookX,lookY,speed,index,paused,fire:pulse,wheel:sheep,pointer,game:play,turn,level:energy,
+  const hover=pointer.active&&pointer.overArt&&!paused&&!reduce.matches&&!play&&!drag&&!free&&!flight&&scrub===null
+    ?{x:pointer.x,y:pointer.y,t}:null;
+  const obj=stage.draw(c,{w,h,t,bg,pos,px,py,lookX,lookY,speed,index,paused,fire:pulse,wheel:sheep,pointer,hover,game:play,turn,level:energy,
     exhibitKey:collection[piece][0],entrance,intro:paused?1:clamp((now-started)/940),secret,still:frameImages[cut],bins,channel,beats,call,screen:frameImages[channel-1]});
   if(play)laser.tick(now,obj.guide.x,obj.guide.y,paused);
   if(!play&&!drag){
